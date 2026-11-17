@@ -10,8 +10,9 @@
  */
 
 import { DEV_IN_APP_ORIGIN, isSmartrefillDeployedDevTier } from "../config/dev-tier";
+import { resolveProdAppOrigin } from "../config/project-env";
 
-const PRODUCTION_APP_ORIGIN = "https://app.smartrefill.io";
+const PRODUCTION_APP_ORIGIN = resolveProdAppOrigin();
 
 function stripTrailingSlash(origin: string): string {
   return origin.replace(/\/+$/, "");

@@ -1,7 +1,7 @@
 import * as admin from "firebase-admin";
+import { resolveProjectId } from "./project-env";
 
-const SMARTREFILL_PROJECT_ID =
-  process.env.SMARTREFILL_FIREBASE_PROJECT_ID || "aquaflow-management-suite";
+const SMARTREFILL_PROJECT_ID = resolveProjectId();
 
 export type FirebaseAdminCredentialMode =
   | "emulator"
@@ -30,7 +30,8 @@ export function resolveFirebaseAdminCredentialMode(
 }
 
 /**
- * SmartRefill V3 must verify ID tokens from `aquaflow-management-suite` (client SDK).
+ * SmartRefill V3 must verify ID tokens from the configured project (client SDK);
+ * legacy default `aquaflow-management-suite`, new project `smartrefill-app`.
  * Local `serve:local` must use SMARTREFILL_* service account env vars — not WFDC ADC.
  * @return {FirebaseAdminInitMeta} Firebase Admin initialization metadata and app options.
  */

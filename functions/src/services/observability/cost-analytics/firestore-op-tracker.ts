@@ -1,5 +1,6 @@
 import { logger } from "../logging/logger";
 import { resolveFirestoreDatabaseId } from "../../../config/dev-tier";
+import { resolveProjectId } from "../../../config/project-env";
 
 export type FirestoreOpApp = "smartrefill" | "sales-portal";
 
@@ -30,7 +31,7 @@ export function trackFirestoreOperation(event: FirestoreOpEvent): void {
     operation: event.operation,
     firestoreDatabaseId: resolveFirestoreDatabaseId(),
     gcpProject: process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT ||
-      "aquaflow-management-suite",
+      resolveProjectId(),
     reads,
     writes,
     deletes,

@@ -1,5 +1,6 @@
 import { isSmartrefillDeployedDevTier } from "../config/dev-tier";
 import { isSmartrefillDevMode } from "./smartrefill-env-mode";
+import { isRehearsalMode } from "../config/project-env";
 
 export type BrevoEmailContact = {
   email?: string;
@@ -34,10 +35,11 @@ function isFunctionsEmulator(): boolean {
 
 /**
  * Local (`SMARTREFILL_ENV_DEV`), deployed Dev tier, and Functions emulator
- * must not email real customers.
+ * must not email real customers. Neither may a rehearsal copy (SMARTREFILL_REHEARSAL).
  */
 export function shouldRedirectOutboundEmail(): boolean {
   return (
+    isRehearsalMode() ||
     isSmartrefillDevMode() ||
     isSmartrefillDeployedDevTier() ||
     isFunctionsEmulator()

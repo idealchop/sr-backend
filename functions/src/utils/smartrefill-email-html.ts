@@ -1,9 +1,10 @@
 /* eslint-disable max-len */
+import { storageAssetUrl } from "../config/project-env";
 
 /** Shared Atlassian-style letter chrome for Smart Refill transactional mail. */
 
 export const SMART_REFILL_EMAIL_LOGO_SRC =
-  "https://firebasestorage.googleapis.com/v0/b/smartrefill-singapore/o/Brand%20Logo%2FAsset%2022.png?alt=media&token=f7458efe-afd7-4006-862e-40c8d524c080";
+  storageAssetUrl("Brand Logo/Asset 22.png", "f7458efe-afd7-4006-862e-40c8d524c080");
 
 export const SMART_REFILL_BRAND_TEAL = "#44c1ba";
 export const SMART_REFILL_INK = "#172b4d";

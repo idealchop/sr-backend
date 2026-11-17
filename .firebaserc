@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "aquaflow-management-suite"
+    "default": "aquaflow-management-suite",
+    "smartrefill-app": "smartrefill-app"
   }
 }

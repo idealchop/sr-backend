@@ -1,5 +1,6 @@
 import { createLogger, format, transports } from "winston";
 import { FirestoreTransport } from "./transports/firestore-transport";
+import { LEGACY_PROD_DB, resolveProjectId } from "../../../config/project-env";
 
 // eslint-disable-next-line valid-jsdoc
 // eslint-disable-next-line valid-jsdoc
@@ -55,11 +56,11 @@ export const logger = createLogger({
     firestoreDatabaseId:
       process.env.SMARTREFILL_FIRESTORE_DB ||
       process.env.FIRESTORE_DB ||
-      "riverdb",
+      LEGACY_PROD_DB,
     gcpProject:
       process.env.GCLOUD_PROJECT ||
       process.env.GCP_PROJECT ||
-      "aquaflow-management-suite",
+      resolveProjectId(),
   },
   transports: [
     // Standard Console Logging (for Firebase Functions Logs)

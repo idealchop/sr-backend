@@ -4,6 +4,7 @@ node_modules/
 # Environment & secrets
 .env*
 !.env.example
+!functions/.env.smartrefill-app
 .secret.local
 !.secret.local.example
 
