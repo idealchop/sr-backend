@@ -71,7 +71,7 @@ export async function runOnSubscriptionUpdated(
 export const onSubscriptionUpdated = onDocumentUpdated(
   {
     document: "businesses/{businessId}/subscriptions/{subscriptionId}",
-    // Prod database (riverdb / smartrefilldb) — was missing, so it listened to `(default)`.
+    // smartrefill-app: smartrefilldb. Legacy default stays `(default)` (see PROD_TRIGGER_DATABASE).
     database: PROD_TRIGGER_DATABASE,
     region: "asia-southeast1",
   },

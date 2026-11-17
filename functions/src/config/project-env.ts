@@ -161,11 +161,15 @@ export function resolveTierDatabaseId(
 
 /**
  * Deploy-time Firestore database for the prod `onSubscriptionUpdated` trigger.
- * Previously unset, so the trigger listened to `(default)` instead of the prod database.
+ * The legacy deploy never set one, so it listens to `(default)` (where no subscriptions
+ * live — the trigger never fires). The standalone project sets `smartrefilldb`.
+ * The default keeps the legacy deployment unchanged; set SMARTREFILL_TRIGGER_DB=riverdb to
+ * fix it there too (changes prod behaviour: the trigger starts firing on riverdb, and the
+ * existing function may have to be deleted/recreated because its event filter changes).
  * Distinct name from SMARTREFILL_FIRESTORE_DB so a local dev `.env` can't retarget it.
  */
 export const PROD_TRIGGER_DATABASE = defineString("SMARTREFILL_TRIGGER_DB", {
-  default: LEGACY_PROD_DB,
+  default: "(default)",
   description: "Firestore database id the prod Firestore triggers listen to",
 });
 

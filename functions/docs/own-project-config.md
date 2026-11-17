@@ -10,7 +10,7 @@ committed, non-secret `functions/.env.smartrefill-app` (loaded by the Firebase C
 | `SMARTREFILL_FIREBASE_PROJECT_ID` | aquaflow-management-suite | smartrefill-app |
 | `SMARTREFILL_FIRESTORE_DB` (prod tier) | riverdb | smartrefilldb |
 | `SMARTREFILL_FIRESTORE_DB_DEV` (*Dev tier) | riverdb-dev | smartrefilldb-dev |
-| `SMARTREFILL_TRIGGER_DB` / `_DEV` (deploy-time params) | riverdb / riverdb-dev | smartrefilldb / smartrefilldb-dev |
+| `SMARTREFILL_TRIGGER_DB` / `_DEV` (deploy-time params) | `(default)` (unchanged legacy bug) / riverdb-dev | smartrefilldb / smartrefilldb-dev |
 | `SMARTREFILL_FIREBASE_STORAGE_BUCKET`, `SMARTREFILL_ASSETS_BUCKET` | smartrefill-singapore | smartrefill-app.firebasestorage.app |
 | `SMARTREFILL_API_URL` / `_DEV` | derived `https://asia-southeast1-<project>.cloudfunctions.net/smartrefillV3Api[Dev]` | derived |
 | `SMARTREFILL_PUBLIC_APP_ORIGIN` | https://app.smartrefill.io | hosted.app (rehearsal) → app.smartrefill.io at cutover |
