@@ -261,12 +261,21 @@ export const onSubscriptionUpdatedDev = onDocumentUpdated(
  * Gated by the River Bridge dev guard + RIVER_BRIDGE_WEBHOOKS_ENABLED (not the dev-jobs flag),
  * and need the `smartrefill-to-bridge-dev` secret + secretAccessor for the runtime SA.
  */
+/**
+ * Dedicated webhook identity: the Bridge allowlists this email as the OIDC caller for
+ * POST /hooks/smart_refill. Needs datastore.user, logging.logWriter, eventarc.eventReceiver
+ * and secretAccessor on the river secrets (not the project-wide compute default).
+ */
+const RIVER_BRIDGE_RUNTIME_SA =
+  "smartrefill-runtime@aquaflow-management-suite.iam.gserviceaccount.com";
+
 export const riverBridgeSubmissionWebhookDev = onDocumentWritten(
   {
     document: "businesses/{businessId}/raw_submissions/{submissionId}",
     database: "riverdb-dev",
     region: "asia-southeast1",
     retry: false,
+    serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
   },
   async (event) => {
     await onRiverSubmissionWritten(
@@ -281,6 +290,7 @@ export const riverBridgeTransactionWebhookDev = onDocumentWritten(
     database: "riverdb-dev",
     region: "asia-southeast1",
     retry: false,
+    serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
   },
   async (event) => {
     await onRiverTransactionWritten(
