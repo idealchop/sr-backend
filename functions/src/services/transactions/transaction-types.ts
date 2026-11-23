@@ -151,6 +151,10 @@ export interface Transaction {
   updatedAt?: any;
   /** Offline outbox idempotency key (unique per business when set). */
   clientMutationId?: string;
+  /** Order channel. `river_mobile` = accepted River Mobile order (River Bridge /river/v1). */
+  source?: "river_mobile";
+  /** River Bridge order id; drives signed status webhooks back to River Mobile. */
+  riverOrderId?: string;
   /**
    * When false, delivery line items have not yet been deducted from inventory
    * (deferred until the order leaves `pending`). Omitted/undefined means legacy

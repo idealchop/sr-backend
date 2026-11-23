@@ -18,4 +18,6 @@ export {
   guestWebinarRemindersDev,
   ownerDataWarehouseExportDev,
   onSubscriptionUpdatedDev,
+  riverBridgeSubmissionWebhookDev,
+  riverBridgeTransactionWebhookDev,
 } from "./dev-jobs";

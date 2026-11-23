@@ -394,6 +394,10 @@ const submissionHandlers: Record<string, SubmissionHandler> = {
         ...(typeof submission.metadata?.walkInQueueNumber === "number" ?
           { walkInQueueNumber: submission.metadata.walkInQueueNumber } :
           {}),
+        ...(submission.metadata?.sourceChannel === "river_mobile" &&
+        submission.metadata.riverOrderId ?
+          { source: "river_mobile" as const, riverOrderId: submission.metadata.riverOrderId } :
+          {}),
       },
       userId,
     );

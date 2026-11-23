@@ -88,6 +88,14 @@ export class RawSubmissionService {
     opts: {
       legalAgreed: boolean;
       userAgent?: string;
+      /**
+       * Extra channel metadata written atomically with the submission (e.g. River Mobile:
+       * `sourceChannel: "river_mobile"`, `riverOrderId`). Cannot override core fields.
+       */
+      extraMetadata?: Pick<
+        RawSubmission["metadata"],
+        "sourceChannel" | "riverOrderId" | "riverCustomerRef"
+      >;
     },
   ): Promise<{ id: string; referenceId: string; walkInQueueNumber?: number }> {
     if (!opts.legalAgreed) {
@@ -175,6 +183,7 @@ export class RawSubmissionService {
       status: "pending_review",
       payload,
       metadata: {
+        ...(opts.extraMetadata ?? {}),
         legalAgreed: true,
         submittedAt: FieldValue.serverTimestamp(),
         userAgent: opts.userAgent,

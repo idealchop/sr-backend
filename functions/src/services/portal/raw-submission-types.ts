@@ -206,8 +206,15 @@ export interface RawSubmission {
     walkInQueueDate?: string;
     /** `recognized` when linked via QR; `new` when anonymous at submit time. */
     portalCustomerStatus?: "recognized" | "new";
-    /** CP-14 / CP-16 — community Page Messenger intake. */
-    sourceChannel?: "community_messenger";
+    /**
+     * CP-14 / CP-16 — community Page Messenger intake.
+     * `river_mobile` — order placed from River Mobile through the River Bridge (/river/v1).
+     */
+    sourceChannel?: "community_messenger" | "river_mobile";
+    /** River Bridge order id (`river_bridge_orders/{id}`) when sourceChannel is river_mobile. */
+    riverOrderId?: string;
+    /** Opaque per-app River Mobile customer ref (no cross-app correlation). */
+    riverCustomerRef?: string;
     communityDispatchRequestId?: string;
     communityReferenceId?: string;
     communityAcceptedByUid?: string;

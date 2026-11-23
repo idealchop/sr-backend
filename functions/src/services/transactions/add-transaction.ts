@@ -232,6 +232,9 @@ export async function addTransaction(
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
       ...(clientMutationId ? { clientMutationId } : {}),
+      ...(transaction.source === "river_mobile" && transaction.riverOrderId ?
+        { source: "river_mobile" as const, riverOrderId: transaction.riverOrderId } :
+        {}),
     };
 
     const deferSalesInventory =

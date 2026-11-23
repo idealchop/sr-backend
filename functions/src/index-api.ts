@@ -24,10 +24,16 @@ import eventsTrainingRoutes from "./routes/events-training-routes";
 import swaggerUi from "swagger-ui-express";
 import { openApiSpec } from "./docs/openapi";
 import { validateDocsAdminToken } from "./middleware/docs-auth-middleware";
+import { riverBridgeHandler } from "./river-bridge";
 
 const app = express();
 
 app.set("trust proxy", 1);
+
+// River Partner API v1 (River Bridge, server-to-server). Mounted before CORS, the 2 MB JSON
+// parser and the global limiter: it reads exact raw bytes (16 KB cap) for HMAC, has its own
+// per-caller limits, and is 404 unless enabled (riverdb-dev only by default).
+app.use("/river/v1", riverBridgeHandler);
 
 app.use(cors({ origin: true }));
 app.use(express.json({
