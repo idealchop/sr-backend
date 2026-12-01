@@ -61,7 +61,7 @@ export function toCentavos(pesos: unknown): number {
   return Math.round(n * 100);
 }
 
-function pin(biz: BizDoc): { lat: number; lng: number } | null {
+export function pin(biz: BizDoc): { lat: number; lng: number } | null {
   const loc = (biz.location || {}) as Record<string, unknown>;
   const lat = Number(loc.lat ?? biz.latitude);
   const lng = Number(loc.lng ?? biz.longitude);
@@ -71,7 +71,7 @@ function pin(biz: BizDoc): { lat: number; lng: number } | null {
   return { lat, lng };
 }
 
-function address(biz: BizDoc): string | null {
+export function address(biz: BizDoc): string | null {
   const loc = (biz.location || {}) as Record<string, unknown>;
   const a = typeof loc.address === "string" && loc.address.trim() ?
     loc.address.trim() :

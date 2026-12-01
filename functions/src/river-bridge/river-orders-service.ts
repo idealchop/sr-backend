@@ -2,8 +2,9 @@
  * River Mobile orders for Smart Refill.
  *
  * Reuses the QR portal PLACE_ORDER path (RawSubmissionService.createPending): the order lands
- * in `businesses/{shopId}/raw_submissions` as `pending_review`, which is exactly what owners see
- * live in the Incoming online-orders queue (dashboard card, My Area, Transactions, Online orders).
+ * in `businesses/{shopId}/raw_submissions` as `pending_review`, which owners see live at the top
+ * of My Area (the only place incoming online orders wait for Accept or Decline). River orders
+ * skip the QR portal plan gate and cap, so Partner (plan code `free`) stations receive them.
  * When the owner accepts, the existing processor creates `businesses/{shopId}/transactions/{id}`
  * with the same `referenceId`, now tagged `source: "river_mobile"` + `riverOrderId`.
  *

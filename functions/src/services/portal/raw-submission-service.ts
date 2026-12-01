@@ -102,9 +102,13 @@ export class RawSubmissionService {
       throw new Error("LEGAL_REQUIRED");
     }
     let overOnlineOrderLimit = false;
+    // River Mobile orders (River Bridge) are not QR portal orders: Partner (plan code `free`)
+    // stations receive them, and they never use or exceed the plan's QR portal cap.
+    const isRiverMobile = opts.extraMetadata?.sourceChannel === "river_mobile";
     if (
-      submissionType === "PLACE_ORDER" ||
-      submissionType === "REQUEST_COLLECTION"
+      !isRiverMobile &&
+      (submissionType === "PLACE_ORDER" ||
+        submissionType === "REQUEST_COLLECTION")
     ) {
       const quota = await OnlineOrderLimitService.resolveOnlineOrdersQuota(
         businessId,
