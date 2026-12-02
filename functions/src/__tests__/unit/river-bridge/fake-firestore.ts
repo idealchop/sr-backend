@@ -134,7 +134,22 @@ export class FakeDoc {
       e.code = 5;
       throw e;
     }
-    this.fs.put(this.path, { ...cur, ...data });
+    const next: Data = { ...cur };
+    for (const [k, v] of Object.entries(data)) {
+      if (!k.includes(".")) {
+        next[k] = v;
+        continue;
+      }
+      // Firestore dotted field paths: update nested keys without replacing the parent map.
+      const parts = k.split(".");
+      let node = next;
+      for (const part of parts.slice(0, -1)) {
+        node[part] = { ...(node[part] ?? {}) };
+        node = node[part];
+      }
+      node[parts[parts.length - 1]] = v;
+    }
+    this.fs.put(this.path, next);
   }
   async delete() {
     this.fs.store.delete(this.path);

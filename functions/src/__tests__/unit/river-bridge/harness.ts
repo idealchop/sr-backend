@@ -114,6 +114,7 @@ export function buildHarness(opts: {
   const shops = new RiverShopsService(fdb);
   const createPendingCalls: any[] = [];
   const cancelTxCalls: any[] = [];
+  const paymentCalls: any[] = [];
   const orders = new RiverOrdersService({
     db: fdb,
     env: "dev",
@@ -134,6 +135,25 @@ export function buildHarness(opts: {
       const p = `businesses/${shopId}/transactions/${txId}`;
       db.put(p, { ...db.get(p), deliveryStatus: "cancelled", notes: note });
     },
+    recordTransactionPayment: async (shopId, txId, payment) => {
+      paymentCalls.push({ shopId, txId, ...payment });
+      const p = `businesses/${shopId}/transactions/${txId}`;
+      const tx = db.get(p) ?? {};
+      const rows = Array.isArray(tx.payments) ? tx.payments : [];
+      if (rows.some((r: { id: string }) => r.id === payment.paymentId)) return "already_settled";
+      const owed = Math.max(0, (tx.totalAmount ?? 0) - (tx.amountPaid ?? 0));
+      const amount = Math.min(payment.amountPesos, owed);
+      if (amount <= 0) return "already_settled";
+      db.put(p, {
+        ...tx, paymentMethod: payment.method, amountPaid: (tx.amountPaid ?? 0) + amount,
+        paymentStatus: (tx.amountPaid ?? 0) + amount >= (tx.totalAmount ?? 0) ? "paid" : "partial",
+        payments: [
+          ...rows,
+          { id: payment.paymentId, amount, method: payment.method, notes: payment.note },
+        ],
+      });
+      return "applied";
+    },
     ...opts.orders,
   });
   const router = createRiverBridgeRouter({
@@ -151,7 +171,7 @@ export function buildHarness(opts: {
   const app = express();
   app.set("trust proxy", 1);
   app.use("/river/v1", router);
-  return { app, db, audit, createPendingCalls, cancelTxCalls, now };
+  return { app, db, audit, createPendingCalls, cancelTxCalls, paymentCalls, now };
 }
 
 export type SignOpts = {

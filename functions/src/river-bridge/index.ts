@@ -66,6 +66,38 @@ async function buildRouter(): Promise<Handler> {
         "River Mobile",
       );
     },
+    recordTransactionPayment: async (shopId, txId, payment) => {
+      const current = await TransactionService.getTransaction(shopId, txId);
+      if (!current) throw new Error("TRANSACTION_NOT_FOUND");
+      const existing = Array.isArray(current.payments) ? current.payments : [];
+      if (existing.some((row) => row.id === payment.paymentId)) return "already_settled";
+      const total = Number(current.totalAmount) || 0;
+      const paid = Number(current.amountPaid) || 0;
+      const owed = Math.max(0, total - paid);
+      const amount = Math.min(payment.amountPesos, owed);
+      if (amount <= 0) return "already_settled";
+      await TransactionService.updateTransaction(
+        shopId,
+        txId,
+        {
+          paymentMethod: payment.method,
+          payments: [
+            ...existing,
+            {
+              id: payment.paymentId,
+              amount,
+              date: new Date(),
+              method: payment.method,
+              notes: payment.note,
+              confirmedByRider: false,
+            },
+          ],
+        },
+        "river_mobile_bridge",
+        "River Mobile",
+      );
+      return "applied";
+    },
   });
   return createRiverBridgeRouter({
     config,

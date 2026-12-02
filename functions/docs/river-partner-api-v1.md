@@ -27,6 +27,7 @@ Auth: the official **bridge-kit** verifier, vendored verbatim in `src/river-brid
 | POST | /v1/orders | orders:write + Idempotency-Key | kind `delivery` only; 409 at 3 open requests |
 | GET | /v1/orders/{id} | orders:read | only orders this caller created |
 | POST | /v1/orders/{id}/cancel | orders:write + Idempotency-Key | requested, or accepted before dispatch; repeat = 200 |
+| POST | /v1/orders/{id}/payment | orders:write + Idempotency-Key | Bridge reports an online (PayMongo) payment: `{status:"paid", method: online\|gcash\|paymaya\|grab_pay\|card, amountCentavos, reference: "pay_...", paidAt?}`. Pending order: written to the submission's `payload.payment` so acceptance creates a paid transaction. Accepted: appended to `payments[]` (row id `pay-river-<reference>`, capped at what is owed). Same reference = 200 duplicate; another reference on a paid order = 409; processed-but-no-transaction-yet = 503 (retry). Pay-at-shop orders never call it (cash/0 default). |
 | POST | /v1/orders/{id}/check-in | orders:write | 409 (not applicable to delivery) |
 | GET | /v1/customers/{ref}/memberships | orders:read | `{memberships: []}` |
 

@@ -67,6 +67,35 @@ export type RiverOrder = {
 
 export type RiverCallerContext = { callerEmail: string; keyId: string };
 
+/** Body of POST /v1/orders/{id}/payment (Bridge -> Smart Refill, after PayMongo confirms). */
+export type RiverPaymentInput = {
+  status: "paid";
+  /** Raw method from the Bridge: online, gcash, paymaya, grab_pay, card. */
+  method: string;
+  amountCentavos: number;
+  /** PayMongo payment id (pay_...). Idempotency identity for this payment. */
+  reference: string;
+  paidAt?: string;
+};
+
+export type RiverPaymentRecord = {
+  status: "paid";
+  method: string;
+  amountCentavos: number;
+  reference: string;
+  paidAt: string;
+  recordedAt: Timestamp;
+  /** Where it landed: the pending submission, the transaction ledger, or nowhere (order closed). */
+  applied: "submission" | "transaction" | "none";
+};
+
+export const PAYMENT_METHODS = ["online", "gcash", "paymaya", "grab_pay", "card"] as const;
+
+/** Ledger method Smart Refill uses for each River method (card is "other"). */
+export function ledgerMethodFor(method: string): "digital_wallet" | "other" {
+  return method === "card" ? "other" : "digital_wallet";
+}
+
 export type RiverOrderIndexDoc = {
   orderId: string;
   env: RiverEnv;
@@ -85,6 +114,8 @@ export type RiverOrderIndexDoc = {
   containers: Array<{ containerId: string; name: string; qty: number }>;
   estimatedTotalCentavos: number;
   externalRef?: string;
+  /** Set once the Bridge reports an online (PayMongo) payment. Absent = pay at the shop. */
+  payment?: RiverPaymentRecord;
   createdAt: Timestamp;
   updatedAt: Timestamp;
   statusUpdatedAt: Timestamp;
@@ -101,6 +132,20 @@ export type RiverOrdersDeps = {
     extraMetadata: Record<string, unknown>,
   ) => Promise<{ id: string; referenceId: string }>;
   cancelAcceptedTransaction: (shopId: string, transactionId: string, note: string) => Promise<void>;
+  /**
+   * Adds one paid row to an accepted transaction's ledger. Must be idempotent on `paymentId`
+   * (returns "already_settled" when the row exists or nothing is owed).
+   */
+  recordTransactionPayment: (
+    shopId: string,
+    transactionId: string,
+    payment: {
+      paymentId: string;
+      amountPesos: number;
+      method: "digital_wallet" | "other";
+      note: string;
+    },
+  ) => Promise<"applied" | "already_settled">;
   now: () => number;
   newOrderId?: () => string;
 };
@@ -215,6 +260,32 @@ export function parseCreateOrderBody(raw: unknown, nowMs: number): CreateOrderIn
     address: { line, lat, lng }, ...(notes ? { notes } : {}),
     ...(externalRef ? { externalRef } : {}),
     ...(scheduledFor ? { scheduledFor } : {}),
+  };
+}
+
+/** openapi PaymentUpdate. Only `paid` is accepted; refunds are not part of v1. */
+export function parsePaymentBody(raw: unknown): RiverPaymentInput {
+  const b = obj(raw, "body");
+  if (b.status !== "paid") throw bad("status must be \"paid\"");
+  const method = typeof b.method === "string" ? b.method : "";
+  if (!(PAYMENT_METHODS as readonly string[]).includes(method)) {
+    throw bad(`method must be one of ${PAYMENT_METHODS.join(", ")}`);
+  }
+  if (!Number.isInteger(b.amountCentavos) || (b.amountCentavos as number) < 1 ||
+    (b.amountCentavos as number) > 10_000_000) {
+    throw bad("amountCentavos must be an integer 1..10000000");
+  }
+  const reference = typeof b.reference === "string" ? b.reference.trim() : "";
+  if (!/^[A-Za-z0-9_.:=-]{4,128}$/.test(reference)) throw bad("reference is required");
+  let paidAt: string | undefined;
+  if (b.paidAt !== undefined && b.paidAt !== null && b.paidAt !== "") {
+    const t = typeof b.paidAt === "string" ? Date.parse(b.paidAt) : NaN;
+    if (!Number.isFinite(t)) throw bad("paidAt must be ISO 8601");
+    paidAt = new Date(t).toISOString();
+  }
+  return {
+    status: "paid", method, amountCentavos: b.amountCentavos as number, reference,
+    ...(paidAt ? { paidAt } : {}),
   };
 }
 
@@ -471,6 +542,82 @@ export class RiverOrdersService {
   }
 
   /** Customer cancel, only while `requested` or `accepted`. */
+  /**
+   * The Bridge tells us PayMongo took the money. Before the owner accepts, the payment rides on
+   * the pending submission (so the accepted transaction is created already paid); after
+   * acceptance it is appended to the transaction's payments[] ledger. Repeats with the same
+   * `reference` are safe: the ledger row id is derived from it, and a fully applied record
+   * answers 200 without touching anything. Pay-at-shop orders never call this (cash default).
+   */
+  async recordPayment(ctx: RiverCallerContext, orderId: string, input: RiverPaymentInput) {
+    const { ref, index } = await this.loadOwnedIndex(ctx, orderId);
+    const prior = index.payment;
+    if (prior && prior.reference !== input.reference) {
+      throw new RiverHttpError(409, "already_paid", "Conflict", "order already has a different payment");
+    }
+    if (prior && prior.applied !== "none" && prior.reference === input.reference) {
+      return { orderId, payment: RiverOrdersService.paymentView(prior), duplicate: true };
+    }
+
+    const nowMs = this.deps.now();
+    const ts = Timestamp.fromMillis(nowMs);
+    const biz = this.deps.db.collection("businesses").doc(index.shopId);
+    const subRef = biz.collection("raw_submissions").doc(index.submissionId);
+    const capCentavos = index.estimatedTotalCentavos > 0 ?
+      Math.min(input.amountCentavos, index.estimatedTotalCentavos) : input.amountCentavos;
+    const paidAt = input.paidAt ?? new Date(nowMs).toISOString();
+    const ledgerMethod = ledgerMethodFor(input.method);
+    let applied: RiverPaymentRecord["applied"] = "none";
+
+    const onSubmission = await this.deps.db.runTransaction(async (t) => {
+      const snap = await t.get(subRef);
+      if (!snap.exists || snap.get("status") !== "pending_review") return false;
+      t.update(subRef, {
+        "payload.payment": {
+          amountPaid: capCentavos / 100,
+          method: ledgerMethod,
+          reference: input.reference,
+          date: paidAt,
+          confirmedByRider: false,
+        },
+      });
+      return true;
+    });
+    if (onSubmission) {
+      applied = "submission";
+    } else {
+      const { sub, tx, txId } = await this.loadSubmissionAndTx(index);
+      if (sub?.status === "processed") {
+        if (!tx || !txId) {
+          // Accepted a moment ago; the transaction is not readable yet. The Bridge retries.
+          throw new RiverHttpError(503, "order_not_ready", "Service Unavailable",
+            "order is being accepted; retry shortly");
+        }
+        await this.deps.recordTransactionPayment(index.shopId, txId, {
+          paymentId: `pay-river-${input.reference}`.slice(0, 120),
+          amountPesos: capCentavos / 100,
+          method: ledgerMethod,
+          note: `Paid online via River Mobile (${input.method}) · ${input.reference}`,
+        });
+        applied = "transaction";
+      }
+    }
+
+    const record: RiverPaymentRecord = {
+      status: "paid", method: input.method, amountCentavos: input.amountCentavos,
+      reference: input.reference, paidAt, recordedAt: ts, applied,
+    };
+    await ref.update({ payment: record, updatedAt: ts });
+    return { orderId, payment: RiverOrdersService.paymentView(record), duplicate: false };
+  }
+
+  static paymentView(p: RiverPaymentRecord) {
+    return {
+      status: p.status, method: p.method, amountCentavos: p.amountCentavos,
+      reference: p.reference, applied: p.applied,
+    };
+  }
+
   async cancelOrder(
     ctx: RiverCallerContext,
     orderId: string,

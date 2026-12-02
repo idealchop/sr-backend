@@ -17,7 +17,7 @@ import type { RiverKeyringProvider } from "./river-keyring";
 import { RiverHttpError, sendProblem, sendRiverError } from "./river-problem";
 import type { RiverAuditSink } from "./river-stores";
 import { RiverShopsService, parseListShopsQuery } from "./river-shops-service";
-import { RiverOrdersService, parseCreateOrderBody } from "./river-orders-service";
+import { RiverOrdersService, parseCreateOrderBody, parsePaymentBody } from "./river-orders-service";
 import { logger } from "../services/observability/logging/logger";
 
 export type RiverRouterDeps = {
@@ -172,6 +172,14 @@ export function createRiverBridgeRouter(deps: RiverRouterDeps): express.Router {
       const body = parseJsonBody(req, res) as Record<string, unknown>;
       res.locals.riverOrderId = req.params.orderId;
       res.json(await deps.orders.cancelOrder(caller(res), req.params.orderId, body?.reason));
+    }));
+
+  // Bridge -> Smart Refill: PayMongo confirmed the money (online payment from River Mobile).
+  router.post("/orders/:orderId/payment", requireAuth(RIVER_SCOPES.ordersWrite), writes, idem,
+    wrap(async (req, res) => {
+      const input = parsePaymentBody(parseJsonBody(req, res));
+      res.locals.riverOrderId = req.params.orderId;
+      res.json(await deps.orders.recordPayment(caller(res), req.params.orderId, input));
     }));
 
   // Smart Refill is delivery-only: no QR check-in and no memberships (openapi shapes kept).
