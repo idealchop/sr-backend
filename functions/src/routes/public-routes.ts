@@ -13,6 +13,10 @@ import {
 import { getPublicProductIcons } from "../handlers/product-icon-public-handler";
 import { postPortalSubmission } from "../handlers/portal/portal-submission-handler";
 import {
+  getCustomerLinkMe,
+  getCustomerLinkStatement,
+} from "../handlers/portal/customer-link-public-handler";
+import {
   trackOrder,
   searchTrackOrders,
 } from "../handlers/portal/portal-track-handler";
@@ -110,7 +114,19 @@ const resourcesLimiter = rateLimit({
   skip: (req) => req.method === "OPTIONS" || !!process.env.FUNCTIONS_EMULATOR,
 });
 
+// Dedicated customer link page: token lookups are cheap point reads, but cap
+// guessing / scraping per IP.
+const customerLinkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 90,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skip: (req) => req.method === "OPTIONS" || !!process.env.FUNCTIONS_EMULATOR,
+});
+
 // Public endpoints
+router.get("/customer-link/me", customerLinkLimiter, getCustomerLinkMe);
+router.get("/customer-link/statement", customerLinkLimiter, getCustomerLinkStatement);
 router.get("/shared-route/:id", deliveryHandler.getSharedRoute);
 router.get(
   "/statement/:id",

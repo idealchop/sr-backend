@@ -210,7 +210,7 @@ export interface RawSubmission {
      * CP-14 / CP-16 — community Page Messenger intake.
      * `river_mobile` — order placed from River Mobile through the River Bridge (/river/v1).
      */
-    sourceChannel?: "community_messenger" | "river_mobile";
+    sourceChannel?: "community_messenger" | "river_mobile" | "customer_link";
     /** River Bridge order id (`river_bridge_orders/{id}`) when sourceChannel is river_mobile. */
     riverOrderId?: string;
     /** Opaque per-app River Mobile customer ref (no cross-app correlation). */

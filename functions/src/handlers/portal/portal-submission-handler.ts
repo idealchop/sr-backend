@@ -455,12 +455,21 @@ export const postPortalSubmission = async (req: Request, res: Response) => {
 
     // If no customerId, we still allow submission (e.g. for new customers)
     // The dashboard will handle creating/linking the customer during review.
+    // Dedicated customer link page tags its one-tap orders (verified token only).
+    const fromCustomerLink =
+      req.body?.channel === "customer_link" && !!customerId && !!token;
     const { id, referenceId, walkInQueueNumber } = await RawSubmissionService.createPending(
       businessId,
       customerId,
       submissionType,
       payload,
-      { legalAgreed, userAgent: req.get("user-agent") },
+      {
+        legalAgreed,
+        userAgent: req.get("user-agent"),
+        ...(fromCustomerLink ?
+          { extraMetadata: { sourceChannel: "customer_link" as const } } :
+          {}),
+      },
     );
 
     return res
