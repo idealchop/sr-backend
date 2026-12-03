@@ -29,6 +29,7 @@ const RECENT_LIMIT = 20;
 const STATEMENT_LIMIT = 300;
 const UNPAID_LIMIT = 300;
 const PENDING_LIMIT = 5;
+const PENDING_SUBMISSION_LIMIT = 20;
 const PRODUCT_LIMIT = 30;
 const PAYMENT_ACCOUNT_LIMIT = 10;
 const MAX_PERIOD_DAYS = 366;
@@ -188,7 +189,7 @@ async function buildMe(link: ResolvedCustomerLink) {
       db.collection("businesses").doc(businessId).collection("raw_submissions")
         .where("customerId", "==", customerId)
         .where("status", "==", "pending_review")
-        .limit(PENDING_LIMIT)
+        .limit(PENDING_SUBMISSION_LIMIT)
         .get(),
     ]);
   const biz = (bizSnap.data() || {}) as Record<string, any>;
@@ -235,15 +236,26 @@ async function buildMe(link: ResolvedCustomerLink) {
     .map((p) => ({ name: String(p.itemName || "Container"), quantity: Number(p.quantity) }));
   const policy = String(customer.containerPolicy || biz.containerDefaultPolicy || "unspecified");
 
+  const pendingSubs = pendingSnap.docs.map(
+    (d) => ({ id: d.id, ...d.data() }) as Record<string, any>,
+  );
+  // Orders with a payment the station still has to confirm.
+  const paymentPendingIds = new Set(
+    pendingSubs
+      .filter((s) => s.submissionType === "PORTAL_PAY_BALANCE")
+      .map((s) => String(s.payload?.targetTransactionId || ""))
+      .filter(Boolean),
+  );
+
   const balanceDue = round2(unpaid.reduce((s, tx) => s + outstandingBalanceDue(tx), 0));
   const unpaidSorted = unpaid
     .slice()
     .sort((a, b) => (txDate(a)?.getTime() ?? 0) - (txDate(b)?.getTime() ?? 0));
 
   const openOrders = [
-    ...pendingSnap.docs
-      .map((d) => ({ id: d.id, ...d.data() }) as Record<string, any>)
+    ...pendingSubs
       .filter((s) => s.submissionType === "PLACE_ORDER")
+      .slice(0, PENDING_LIMIT)
       .map((s) => ({
         kind: "request" as const,
         id: s.id,
@@ -299,7 +311,10 @@ async function buildMe(link: ResolvedCustomerLink) {
       } :
       null,
     balanceDue,
-    unpaid: unpaidSorted.slice(0, 20).map(serializeUnpaid),
+    unpaid: unpaidSorted.slice(0, 20).map((tx) => ({
+      ...serializeUnpaid(tx),
+      paymentPending: paymentPendingIds.has(tx.id),
+    })),
     paymentAccounts: paySnap.docs.map((d) => {
       const p = d.data();
       return {
