@@ -1,4 +1,8 @@
 import * as admin from "firebase-admin";
+import { isSmartrefillDeployedDevTier } from "./dev-tier";
+
+/** Existing default Storage bucket of aquaflow-management-suite, used by the Dev tier only. */
+const DEV_STORAGE_BUCKET = "aquaflow-management-suite.firebasestorage.app";
 
 const SMARTREFILL_PROJECT_ID =
   process.env.SMARTREFILL_FIREBASE_PROJECT_ID || "aquaflow-management-suite";
@@ -35,7 +39,11 @@ export function resolveFirebaseAdminCredentialMode(
  * @return {FirebaseAdminInitMeta} Firebase Admin initialization metadata and app options.
  */
 export function buildFirebaseAdminInit(): FirebaseAdminInitMeta {
-  const storageBucket = process.env.SMARTREFILL_FIREBASE_STORAGE_BUCKET;
+  // Deployed *Dev functions have no SMARTREFILL_FIREBASE_STORAGE_BUCKET; without a bucket every
+  // /files/upload 500s ("Bucket name not specified or invalid"). Dev only: Prod config is unchanged.
+  const storageBucket =
+    process.env.SMARTREFILL_FIREBASE_STORAGE_BUCKET?.trim() ||
+    (isSmartrefillDeployedDevTier() ? DEV_STORAGE_BUCKET : undefined);
   const credentialMode = resolveFirebaseAdminCredentialMode();
 
   if (credentialMode === "emulator") {
