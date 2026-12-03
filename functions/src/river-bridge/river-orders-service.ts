@@ -26,6 +26,7 @@ import type { RiverShopsService } from "./river-shops-service";
 import { CONTAINER_ITEM_PREFIX, toCentavos } from "./river-shops-service";
 import {
   RIVER_OPEN_STATUSES,
+  riverDeliveryFields,
   mapSubmissionStatus,
   mapTransactionDeliveryStatus,
   type RiverOrderStatus,
@@ -63,6 +64,10 @@ export type RiverOrder = {
   currency: "PHP";
   updatedAt: string;
   reasonCode?: string;
+  /** Completed orders only: what the station recorded at drop-off. */
+  deliveredGallons?: number;
+  deliveryProofUrl?: string;
+  deliveredAt?: string;
 };
 
 export type RiverCallerContext = { callerEmail: string; keyId: string };
@@ -573,6 +578,7 @@ export class RiverOrdersService {
       updatedAt: iso(tx?.updatedAt) ?? iso(sub?.processedAt) ?? iso(index.statusUpdatedAt) ??
         new Date(0).toISOString(),
       ...(reasonCode ? { reasonCode } : {}),
+      ...riverDeliveryFields(status, tx),
     };
   }
 

@@ -17,7 +17,7 @@ import { signRequest } from "./bridge-kit/sign";
 import { RIVER_COLLECTIONS, RIVER_LIMITS, type RiverEnv } from "./river-config";
 import type { RiverKeyringProvider } from "./river-keyring";
 import type { RiverAuditSink } from "./river-stores";
-import { isAllowedTransition, type RiverOrderStatus } from "./river-status";
+import { isAllowedTransition, riverDeliveryFields, type RiverOrderStatus } from "./river-status";
 import type { RiverOrderIndexDoc } from "./river-orders-service";
 import { logger } from "../services/observability/logging/logger";
 
@@ -139,6 +139,7 @@ export async function emitRiverStatusChange(
       previousStatus: from,
       ...(reasonCode ? { reasonCode } : {}),
       ...(tx ? { totalCentavos: Math.round(Number(tx.totalAmount || 0) * 100) || 0 } : {}),
+      ...riverDeliveryFields(change.status, tx),
     },
   };
   const body = JSON.stringify(payload);

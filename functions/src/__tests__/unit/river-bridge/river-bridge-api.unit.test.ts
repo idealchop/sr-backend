@@ -214,6 +214,24 @@ describe("orders", () => {
     expect(g.body.status).toBe("cancelled");
   });
 
+  it("completed order carries delivered gallons, https proof photo and time (GET)", async () => {
+    const h = setup();
+    const { body: created } = await createOrder(h);
+    h.db.put(`businesses/${SHOP}/raw_submissions/sub1`, {
+      ...h.db.get(`businesses/${SHOP}/raw_submissions/sub1`), status: "processed",
+    });
+    h.db.put(`businesses/${SHOP}/transactions/tx1`, {
+      referenceId: "TX-261123-AB1", deliveryStatus: "completed", totalAmount: 50,
+      waterRefills: [{ type: "purified", quantity: 2 }],
+      deliveryProofUrl: "https://example.com/proof.jpg", deliveredAt: "2026-12-03T09:00:00.000Z",
+    });
+    const g = await send(h, { path: `/river/v1/orders/${created.orderId}` });
+    expect(g.body).toEqual(expect.objectContaining({
+      status: "completed", deliveredGallons: 2,
+      deliveryProofUrl: "https://example.com/proof.jpg", deliveredAt: "2026-12-03T09:00:00.000Z",
+    }));
+  });
+
   it("accepted order: cancel only before dispatch; in-transit -> 409", async () => {
     const h = setup();
     const { body: created } = await createOrder(h);

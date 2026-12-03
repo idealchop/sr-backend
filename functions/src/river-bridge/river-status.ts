@@ -87,3 +87,37 @@ export function isAllowedTransition(
   if (from === "in_progress" && to === "accepted") return false;
   return true;
 }
+
+/**
+ * What the station recorded at drop-off, for River's "delivered" view: gallons from
+ * `waterRefills[].quantity`, the `deliveryProofUrl` photo (https only) and when it happened.
+ * Only for completed orders; never invents a value.
+ */
+export function riverDeliveryFields(
+  status: string,
+  tx: Record<string, unknown> | undefined,
+): { deliveredGallons?: number; deliveryProofUrl?: string; deliveredAt?: string } {
+  if (status !== "completed" || !tx) return {};
+  const out: { deliveredGallons?: number; deliveryProofUrl?: string; deliveredAt?: string } = {};
+  if (Array.isArray(tx.waterRefills)) {
+    let sum = 0;
+    for (const line of tx.waterRefills) {
+      const q = Number((line as { quantity?: unknown } | null)?.quantity);
+      if (Number.isInteger(q) && q > 0) sum += q;
+    }
+    if (sum > 0) out.deliveredGallons = sum;
+  }
+  const proof = tx.deliveryProofUrl;
+  if (typeof proof === "string" && /^https:\/\//.test(proof)) out.deliveryProofUrl = proof;
+  const at = toIso(tx.deliveredAt) ?? toIso(tx.updatedAt);
+  if (at) out.deliveredAt = at;
+  return out;
+}
+
+function toIso(v: unknown): string | undefined {
+  if (!v) return undefined;
+  const d = typeof (v as { toDate?: () => Date }).toDate === "function" ?
+    (v as { toDate: () => Date }).toDate() :
+    typeof v === "string" || v instanceof Date ? new Date(v as string) : undefined;
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : undefined;
+}
