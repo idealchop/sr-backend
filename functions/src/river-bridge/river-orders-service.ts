@@ -333,17 +333,52 @@ export class RiverOrdersService {
     return { id: d.id, pricing };
   }
 
+  /**
+   * The index `status` only moves when the status trigger runs. If a trigger fails (it did
+   * in dev: OOM at startup), cancelled/declined/completed orders stay "requested" and lock
+   * the customer out. So when the capped query is full, each hit is re-checked against its
+   * submission/transaction (at most cap x 2 extra reads) and stale ones are healed.
+   */
   async assertOpenOrderCap(shopId: string, customerRef: string): Promise<void> {
-    const snap = await this.ordersCol()
+    const cap = RIVER_LIMITS.maxOpenOrdersPerCustomerPerShop;
+    const query = () => this.ordersCol()
       .where("shopId", "==", shopId)
       .where("customerRef", "==", customerRef)
       .where("status", "in", [...RIVER_OPEN_STATUSES, "creating"])
-      .limit(RIVER_LIMITS.maxOpenOrdersPerCustomerPerShop)
+      .limit(cap)
       .get();
-    if (snap.docs.length >= RIVER_LIMITS.maxOpenOrdersPerCustomerPerShop) {
-      throw new RiverHttpError(409, "too_many_open_requests", "Conflict",
-        "this customer already has 3 open requests at the shop");
+    for (let pass = 0; pass < 2; pass++) {
+      const snap = await query();
+      if (snap.docs.length < cap) return;
+      let healed = 0;
+      for (const d of snap.docs) {
+        if (await this.healIfStale(d.id, d.data() as RiverOrderIndexDoc)) healed++;
+      }
+      if (healed === 0) break;
     }
+    throw new RiverHttpError(409, "too_many_open_requests", "Conflict",
+      "this customer already has 3 open requests at the shop");
+  }
+
+  /** True when the index said open but the station side says closed (index is updated). */
+  private async healIfStale(orderId: string, index: RiverOrderIndexDoc): Promise<boolean> {
+    const ref = this.ordersCol().doc(orderId);
+    const nowMs = this.deps.now();
+    const ts = Timestamp.fromMillis(nowMs);
+    if (index.status === "creating" || !index.submissionId) {
+      const created = (index.createdAt as Timestamp | undefined)?.toMillis?.() ?? nowMs;
+      if (nowMs - created < 10 * 60 * 1000) return false; // still being created
+      await ref.update({ status: "declined", staleHealedAt: ts, updatedAt: ts });
+      return true;
+    }
+    const { sub, tx, txId } = await this.loadSubmissionAndTx(index);
+    const current = RiverOrdersService.resolveStatus(index, sub, tx);
+    if ((RIVER_OPEN_STATUSES as string[]).includes(current.status)) return false;
+    await ref.update({
+      status: current.status, statusUpdatedAt: ts, updatedAt: ts, staleHealedAt: ts,
+      ...(txId ? { transactionId: txId } : {}),
+    });
+    return true;
   }
 
   async createOrder(ctx: RiverCallerContext, input: CreateOrderInput) {

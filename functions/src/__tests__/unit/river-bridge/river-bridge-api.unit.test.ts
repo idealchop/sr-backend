@@ -178,6 +178,20 @@ describe("orders", () => {
     expect(q.filters.map((f) => f[0])).toEqual(["shopId", "customerRef", "status"]);
   });
 
+  it("cap heals index docs left open when the status trigger never ran", async () => {
+    const h = setup();
+    for (let i = 0; i < 3; i++) expect((await createOrder(h)).status).toBe(201);
+    // Station closed all three, but the trigger failed so every index doc still says "requested".
+    for (let i = 1; i <= 3; i++) {
+      const path = `businesses/${SHOP}/raw_submissions/sub${i}`;
+      h.db.put(path, { ...h.db.get(path), status: "cancelled", rejectReason: "station closed" });
+    }
+    const r = await createOrder(h);
+    expect(r.status).toBe(201);
+    const healed = h.db.queries.filter((x) => x.path === "river_bridge_orders");
+    expect(healed.every((q) => q.limit === 3)).toBe(true);
+  });
+
   it("get follows owner accept -> transaction; cancel while requested; cancel twice is 200", async () => {
     const h = setup();
     const { body: created } = await createOrder(h);

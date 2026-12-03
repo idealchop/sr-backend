@@ -275,6 +275,8 @@ export const riverBridgeSubmissionWebhookDev = onDocumentWritten(
     database: "riverdb-dev",
     region: "asia-southeast1",
     retry: false,
+    // 256MiB OOMs at startup (whole v3 bundle loads), so no status ever reached River.
+    memory: "512MiB",
     serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
   },
   async (event) => {
@@ -290,6 +292,8 @@ export const riverBridgeTransactionWebhookDev = onDocumentWritten(
     database: "riverdb-dev",
     region: "asia-southeast1",
     retry: false,
+    // 256MiB OOMs at startup (whole v3 bundle loads), so no status ever reached River.
+    memory: "512MiB",
     serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
   },
   async (event) => {
