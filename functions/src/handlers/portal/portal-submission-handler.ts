@@ -195,12 +195,20 @@ export const postPortalSubmission = async (req: Request, res: Response) => {
           source: "portal_balance_pay",
         });
 
+        const payFromCustomerLink =
+          req.body?.channel === "customer_link" && !!cid && !!tok;
         const { id, referenceId } = await RawSubmissionService.createPending(
           businessId,
           custForDoc,
           "PORTAL_PAY_BALANCE",
           enrichedPayload,
-          { legalAgreed, userAgent: req.get("user-agent") },
+          {
+            legalAgreed,
+            userAgent: req.get("user-agent"),
+            ...(payFromCustomerLink ?
+              { extraMetadata: { sourceChannel: "customer_link" as const } } :
+              {}),
+          },
         );
         return res
           .status(201)
