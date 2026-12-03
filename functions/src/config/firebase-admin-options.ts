@@ -1,8 +1,8 @@
 import * as admin from "firebase-admin";
 import { isSmartrefillDeployedDevTier } from "./dev-tier";
 
-/** Existing default Storage bucket of aquaflow-management-suite, used by the Dev tier only. */
-const DEV_STORAGE_BUCKET = "aquaflow-management-suite.firebasestorage.app";
+/** The existing Storage bucket (shared with the Dev app config in apphosting.yaml), used by the Dev tier only. */
+const DEV_STORAGE_BUCKET = "smartrefill-singapore";
 
 const SMARTREFILL_PROJECT_ID =
   process.env.SMARTREFILL_FIREBASE_PROJECT_ID || "aquaflow-management-suite";

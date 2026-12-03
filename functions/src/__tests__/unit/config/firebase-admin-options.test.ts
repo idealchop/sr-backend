@@ -42,11 +42,11 @@ describe("buildFirebaseAdminInit storage bucket", () => {
     process.env = { ...env };
   });
 
-  it("gives a deployed *Dev function the project's default bucket so uploads work", () => {
+  it("gives a deployed *Dev function the existing smartrefill-singapore bucket so uploads work", () => {
     delete process.env.SMARTREFILL_FIREBASE_STORAGE_BUCKET;
     delete process.env.FUNCTIONS_EMULATOR;
     process.env.K_SERVICE = "smartrefillV3ApiDev";
-    expect(buildFirebaseAdminInit().options.storageBucket).toBe("aquaflow-management-suite.firebasestorage.app");
+    expect(buildFirebaseAdminInit().options.storageBucket).toBe("smartrefill-singapore");
   });
 
   it("leaves Prod alone (no bucket unless the env sets one) and lets the env win on Dev", () => {
