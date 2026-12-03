@@ -152,6 +152,10 @@ export async function addTransaction(
         Number(transaction.balanceDue) :
         derived.balanceDue;
 
+    // Firestore rejects serverTimestamp() inside arrays, so payment rows need a concrete date
+    // (River Mobile prepaid orders have no scheduledAt and used to 500 on accept).
+    const paymentDate = scheduledAt instanceof Date ? scheduledAt : new Date();
+
     // Automatically create the first payment record if amountPaid > 0 and no payments provided
     const payments = transaction.payments || [];
     if (amountPaid > 0 && payments.length === 0) {
@@ -163,7 +167,7 @@ export async function addTransaction(
       payments.push({
         id: `pay-${timestamp}-${random}`,
         amount: amountPaid,
-        date: scheduledAt,
+        date: paymentDate,
         method: payMethod,
         notes: initialPaymentNotesForCreate(payMethod, syncedRiderId),
         ...(confirmedByRider ? { confirmedByRider } : {}),
@@ -175,7 +179,7 @@ export async function addTransaction(
         payments[i] = {
           ...payments[i],
           id: payments[i].id || `pay-${timestamp}-${random}-${i}`,
-          date: scheduledAt,
+          date: paymentDate,
         };
       }
     }
