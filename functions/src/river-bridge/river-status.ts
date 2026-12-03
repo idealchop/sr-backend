@@ -107,7 +107,9 @@ export function riverDeliveryFields(
     }
     if (sum > 0) out.deliveredGallons = sum;
   }
-  const proof = tx.deliveryProofUrl;
+  // Owner "Proof of Delivery" saves to attachmentUrl; River orders never carry a payment-proof
+  // attachment (online or cash), so on River transactions it is the drop-off photo.
+  const proof = tx.deliveryProofUrl ?? (tx.source === "river_mobile" ? tx.attachmentUrl : undefined);
   if (typeof proof === "string" && /^https:\/\//.test(proof)) out.deliveryProofUrl = proof;
   const at = toIso(tx.deliveredAt) ?? toIso(tx.updatedAt);
   if (at) out.deliveredAt = at;

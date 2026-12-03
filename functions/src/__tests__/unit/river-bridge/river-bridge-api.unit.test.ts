@@ -232,6 +232,22 @@ describe("orders", () => {
     }));
   });
 
+  it("owner Proof of Delivery photo (attachmentUrl) counts as proof on River transactions", async () => {
+    const h = setup();
+    const { body: created } = await createOrder(h);
+    h.db.put(`businesses/${SHOP}/raw_submissions/sub1`, {
+      ...h.db.get(`businesses/${SHOP}/raw_submissions/sub1`), status: "processed",
+    });
+    h.db.put(`businesses/${SHOP}/transactions/tx1`, {
+      referenceId: "TX-261123-AB1", deliveryStatus: "completed", totalAmount: 50, source: "river_mobile",
+      waterRefills: [{ type: "purified", quantity: 3 }], attachmentUrl: "https://example.com/a.jpg",
+    });
+    const g = await send(h, { path: `/river/v1/orders/${created.orderId}` });
+    expect(g.body).toEqual(expect.objectContaining({
+      deliveredGallons: 3, deliveryProofUrl: "https://example.com/a.jpg",
+    }));
+  });
+
   it("accepted order: cancel only before dispatch; in-transit -> 409", async () => {
     const h = setup();
     const { body: created } = await createOrder(h);
