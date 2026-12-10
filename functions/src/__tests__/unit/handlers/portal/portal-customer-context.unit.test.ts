@@ -1,16 +1,27 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const queried: string[] = [];
+let failComposite = false;
 
 function chain(name: string): any {
+  let wheres = 0;
   const q: any = {
-    where: () => q,
+    where: () => ((wheres += 1), q),
     orderBy: () => q,
     limit: () => q,
     get: async () => {
       queried.push(name);
+      const filters = wheres;
+      wheres = 0;
+      if (name === "transactions" && failComposite && filters > 1) {
+        throw Object.assign(new Error("9 FAILED_PRECONDITION: The query requires an index."), { code: 9 });
+      }
       if (name === "transactions") {
-        return { docs: [{ id: "tx1", data: () => ({ referenceId: "TX-1", deliveryStatus: "pending" }) }] };
+        return { docs: [
+          { id: "tx1", data: () => ({ referenceId: "TX-1", deliveryStatus: "pending", createdAt: "2026-12-01" }) },
+          { id: "tx2", data: () => ({ referenceId: "TX-2", deliveryStatus: "completed", createdAt: "2026-12-02" }) },
+          { id: "tx3", data: () => ({ referenceId: "TX-3", deliveryStatus: "in-transit", createdAt: "2026-12-03" }) },
+        ].slice(0, failComposite ? 3 : 1) };
       }
       return { docs: [] };
     },
@@ -54,6 +65,7 @@ function run(query: Record<string, string>) {
 describe("GET /public/portal/customer", () => {
   beforeEach(() => {
     queried.length = 0;
+    failComposite = false;
     vi.clearAllMocks();
   });
 
@@ -82,5 +94,17 @@ describe("GET /public/portal/customer", () => {
     const res = await run({ b: "biz", c: "cust", t: "bad" });
     expect(res.statusCode).toBe(401);
     expect(queried).not.toContain("transactions");
+  });
+
+  it("falls back to a capped read when the composite index is missing", async () => {
+    failComposite = true;
+    vi.mocked(QrCustomerService.assertValidPortalToken).mockResolvedValue({
+      id: "cust",
+      name: "Ana Cruz",
+      status: "active",
+    } as any);
+    const res = await run({ b: "biz", c: "cust", t: "tok" });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.activeTransactions.map((t: any) => t.referenceId)).toEqual(["TX-3", "TX-1"]);
   });
 });

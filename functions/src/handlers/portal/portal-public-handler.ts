@@ -74,6 +74,20 @@ export const getQrPng = async (req: Request, res: Response) => {
   }
 };
 
+function isMissingIndexError(e: unknown): boolean {
+  const code = (e as { code?: unknown })?.code;
+  return code === 9 || code === "failed-precondition" ||
+    /FAILED_PRECONDITION|requires an index/i.test(String((e as Error)?.message || ""));
+}
+
+function toMillis(v: any): number {
+  if (!v) return 0;
+  if (typeof v.toMillis === "function") return v.toMillis();
+  if (typeof v._seconds === "number") return v._seconds * 1000;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+
 export const getPortalCustomerContext = async (req: Request, res: Response) => {
   const businessId = parseQueryString(req.query.b);
   const customerId = parseQueryString(req.query.c);
@@ -136,21 +150,27 @@ export const getPortalCustomerContext = async (req: Request, res: Response) => {
     // must never expose someone's orders.
     let activeTransactions: any[] = [];
     if (customer && customerId) {
-      const txSnap = await db
-        .collection("businesses")
-        .doc(businessId)
-        .collection("transactions")
-        .where("customerId", "==", customerId)
-        .where("deliveryStatus", "in", [
-          "pending",
-          "in-transit",
-          "delivered",
-          "collected",
-        ])
-        .orderBy("createdAt", "desc")
-        .limit(10)
-        .get();
-      activeTransactions = txSnap.docs.map((doc) => {
+      const activeStatuses = ["pending", "in-transit", "delivered", "collected"];
+      const txCol = db.collection("businesses").doc(businessId).collection("transactions");
+      let txDocs: any[];
+      try {
+        const txSnap = await txCol
+          .where("customerId", "==", customerId)
+          .where("deliveryStatus", "in", activeStatuses)
+          .orderBy("createdAt", "desc")
+          .limit(10)
+          .get();
+        txDocs = txSnap.docs;
+      } catch (e) {
+        if (!isMissingIndexError(e)) throw e;
+        // Composite index still building or missing: capped read, filter and sort here.
+        const snap = await txCol.where("customerId", "==", customerId).limit(200).get();
+        txDocs = snap.docs
+          .filter((doc: any) => activeStatuses.includes(doc.data().deliveryStatus))
+          .sort((a: any, b: any) => toMillis(b.data().createdAt) - toMillis(a.data().createdAt))
+          .slice(0, 10);
+      }
+      activeTransactions = txDocs.map((doc) => {
         const d = doc.data();
         return {
           id: doc.id,
