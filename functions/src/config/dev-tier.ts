@@ -1,26 +1,32 @@
 /**
- * Deployed Dev tier (same Firebase project, riverdb-dev).
+ * Deployed Dev tier (same Firebase project, dev database).
  * Detected from Cloud Function name (`*Dev`) — do not set SMARTREFILL_ENV_DEV on these.
+ * Project / database / URL values come from config/project-env.ts (env-driven).
  */
+import {
+  resolveDevApiUrl,
+  resolveDevInAppOrigin,
+  resolveDevMarketingOrigin,
+  resolveProdApiUrl,
+  resolveTierDatabaseId,
+} from "./project-env";
 
-export const DEV_IN_APP_ORIGIN =
-  "https://dev-smartrefill--aquaflow-management-suite.asia-southeast1.hosted.app";
+/** Hosted Dev in-app origin (env `SMARTREFILL_DEV_APP_ORIGIN`, else App Hosting default host). */
+export const DEV_IN_APP_ORIGIN = resolveDevInAppOrigin();
 
-export const DEV_MARKETING_ORIGIN =
-  "https://dev-smartrefill-landing--aquaflow-management-suite.asia-southeast1.hosted.app";
+export const DEV_MARKETING_ORIGIN = resolveDevMarketingOrigin();
 
-export const DEV_API_URL =
-  "https://asia-southeast1-aquaflow-management-suite.cloudfunctions.net/smartrefillV3ApiDev";
+export const DEV_API_URL = resolveDevApiUrl();
 
-const PROD_API_URL =
-  "https://asia-southeast1-aquaflow-management-suite.cloudfunctions.net/smartrefillV3Api";
-
-function cloudFunctionName(): string {
-  return (
-    process.env.K_SERVICE?.trim() ||
-    process.env.FUNCTION_TARGET?.trim() ||
-    ""
-  );
+/**
+ * Function name for tier detection. Gen2 `FUNCTION_TARGET` keeps the export's casing
+ * (`smartrefillV3ApiDev`); Cloud Run `K_SERVICE` is lower-cased (`smartrefillv3apidev`).
+ */
+function cloudFunctionNameIsDev(): boolean {
+  const target = process.env.FUNCTION_TARGET?.trim();
+  if (target) return /Dev$/.test(target);
+  const service = process.env.K_SERVICE?.trim();
+  return !!service && /dev$/i.test(service);
 }
 
 /** True when this Cloud Run / Functions instance is a *Dev export. */
@@ -32,40 +38,34 @@ export function isSmartrefillDeployedDevTier(): boolean {
   ) {
     return true;
   }
-  return /Dev$/.test(cloudFunctionName());
+  return cloudFunctionNameIsDev();
 }
 
 /**
  * Firestore database for this instance.
- * *Dev Cloud Functions always use riverdb-dev (ignore local .env riverdb bleed-through).
- * Otherwise SMARTREFILL_FIRESTORE_DB wins, then riverdb.
+ * *Dev Cloud Functions use SMARTREFILL_FIRESTORE_DB_DEV (legacy default riverdb-dev) and
+ * ignore SMARTREFILL_FIRESTORE_DB (no local .env bleed-through).
+ * Otherwise SMARTREFILL_FIRESTORE_DB (legacy default riverdb).
+ * Deployed functions throw if the id doesn't match their tier (see project-env.ts).
  */
 export function resolveFirestoreDatabaseId(): string {
-  if (isSmartrefillDeployedDevTier()) {
-    return "riverdb-dev";
-  }
-  const fromEnv = process.env.SMARTREFILL_FIRESTORE_DB?.trim();
-  if (fromEnv) return fromEnv;
-  return "riverdb";
+  return resolveTierDatabaseId(isSmartrefillDeployedDevTier() ? "dev" : "prod");
 }
 
 export function resolvePublicApiBaseUrl(): string {
   const fromEnv = process.env.PUBLIC_API_BASE_URL?.trim();
   if (fromEnv) return fromEnv;
-  return isSmartrefillDeployedDevTier() ? DEV_API_URL : PROD_API_URL;
+  return isSmartrefillDeployedDevTier() ? resolveDevApiUrl() : resolveProdApiUrl();
 }
 
 /**
- * Dev schedulers/triggers run unless explicitly disabled.
- * Pause: set SMARTREFILL_DEV_JOBS_ENABLED=false on the Cloud Run service.
+ * Dev schedulers/triggers are opt-in: they only run when SMARTREFILL_DEV_JOBS_ENABLED is
+ * explicitly true (matches the "skipped — SMARTREFILL_DEV_JOBS_ENABLED is not true" log and
+ * keeps rehearsal / new-project deploys from running jobs against copied data).
  */
 export function isDevJobsEnabled(): boolean {
   const raw = process.env.SMARTREFILL_DEV_JOBS_ENABLED;
-  if (raw !== undefined && raw !== "") {
-    const s = String(raw).trim().toLowerCase();
-    if (s === "false" || s === "0" || s === "no") return false;
-    if (s === "true" || s === "1" || s === "yes") return true;
-  }
-  // Default on for *Dev job/trigger instances (API-only deploy has no jobs).
-  return isSmartrefillDeployedDevTier();
+  if (raw === undefined || raw === "") return false;
+  const s = String(raw).trim().toLowerCase();
+  return s === "true" || s === "1" || s === "yes";
 }

@@ -22,6 +22,7 @@ import {
   sendMetaMessengerFileUrl,
   sendMetaMessengerText,
 } from "./meta-messenger-send-service";
+import { resolveStorageBucket } from "../../config/project-env";
 
 const REQUESTS_COLLECTION = "community_dispatch_requests";
 
@@ -60,9 +61,7 @@ async function uploadReceiptPdfForMessenger(params: {
   referenceId: string;
   pdfBuffer: Buffer;
 }): Promise<string | null> {
-  const bucketName =
-    process.env.SMARTREFILL_FIREBASE_STORAGE_BUCKET?.trim() ||
-    "smartrefill-singapore";
+  const bucketName = resolveStorageBucket();
   const bucket = storage.bucket(bucketName);
   const safeRef = params.referenceId.replace(/[^\w-]+/g, "_") || "order";
   const objectPath =

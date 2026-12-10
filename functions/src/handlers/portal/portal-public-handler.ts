@@ -19,6 +19,7 @@ import {
 } from "../../services/products/product-catalog";
 import { loadMergedProductIcons } from "../../services/products/product-icon-service";
 import { DEFAULT_PRODUCT_ICON_ID, iconUrlForId } from "../../services/products/product-icon-catalog";
+import { resolveProdApiUrl } from "../../config/project-env";
 
 function parseQueryString(v: unknown): string | undefined {
   if (typeof v !== "string" || !v.trim()) return undefined;
@@ -31,7 +32,7 @@ function resolvePublicApiBase(req: Request): string {
   const proto = req.get("x-forwarded-proto") || req.protocol || "https";
   const host = req.get("x-forwarded-host") || req.get("host");
   if (host) return `${proto}://${host}`.replace(/\/$/, "");
-  return "https://asia-southeast1-aquaflow-management-suite.cloudfunctions.net/smartrefillV3Api";
+  return resolveProdApiUrl();
 }
 
 /**

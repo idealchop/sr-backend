@@ -1,6 +1,7 @@
 import { storage } from "../../config/firebase-admin";
 import { logger } from "../observability/logging/logger";
 import { resolveMetaPageAccessToken } from "../meta/meta-messenger-send-service";
+import { resolveStorageBucket } from "../../config/project-env";
 
 /** Download image bytes from a Messenger attachment URL. */
 export async function downloadMessengerImageAttachment(
@@ -38,9 +39,7 @@ export async function uploadRiderMessengerDeliveryProof(params: {
   imageBuffer: Buffer;
   contentType?: string;
 }): Promise<string | null> {
-  const bucketName =
-    process.env.SMARTREFILL_FIREBASE_STORAGE_BUCKET?.trim() ||
-    "smartrefill-singapore";
+  const bucketName = resolveStorageBucket();
   const bucket = storage.bucket(bucketName);
   const safeRef = params.referenceId.replace(/[^\w-]+/g, "_") || "job";
   const ext = params.contentType?.includes("png") ? "png" : "jpg";

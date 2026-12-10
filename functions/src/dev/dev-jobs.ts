@@ -1,13 +1,14 @@
 /**
- * Dev-tier schedulers and triggers (riverdb-dev).
+ * Dev-tier schedulers and triggers (riverdb-dev / smartrefilldb-dev).
  *
  * Deploy only with `ENV=dev DEPLOY_DEV_JOBS=1 ./deploy.sh`.
- * Runtime no-ops when SMARTREFILL_DEV_JOBS_ENABLED=false.
+ * Runtime no-ops unless SMARTREFILL_DEV_JOBS_ENABLED=true.
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 import { isDevJobsEnabled } from "../config/dev-tier";
+import { DEV_TRIGGER_DATABASE } from "../config/project-env";
 import { runPurgeExpiredProactiveScheduleWeekSnapshots } from
   "../jobs/purge-proactive-schedule-snapshots";
 import { runGenerateForecastScheduleWeek } from "../jobs/generate-forecast-schedule-week";
@@ -244,7 +245,7 @@ export const ownerDataWarehouseExportDev = onSchedule(
 export const onSubscriptionUpdatedDev = onDocumentUpdated(
   {
     document: "businesses/{businessId}/subscriptions/{subscriptionId}",
-    database: "riverdb-dev",
+    database: DEV_TRIGGER_DATABASE,
     region: "asia-southeast1",
   },
   async (event) => {

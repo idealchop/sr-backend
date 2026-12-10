@@ -1,8 +1,8 @@
 import { GoogleAuth } from "google-auth-library";
 import { logger } from "../observability/logging/logger";
+import { resolveProjectId } from "../../config/project-env";
 
-const PROJECT_ID =
-  process.env.SMARTREFILL_FIREBASE_PROJECT_ID?.trim() || "aquaflow-management-suite";
+const PROJECT_ID = resolveProjectId();
 
 const secretCache = new Map<string, string | null>();
 
