@@ -9,6 +9,7 @@ import type {
   SubscriptionPaymentAction,
 } from "../../services/payments/payment-intent-types";
 import { resolveProdApiUrl } from "../../config/project-env";
+import { logger } from "../../services/observability/logging/logger";
 
 function resolvePublicApiBase(req: Request): string {
   const fromEnv = process.env.PUBLIC_API_BASE_URL?.trim();
@@ -112,7 +113,21 @@ export const postSubscriptionPaymentIntent = async (
     const status =
       code === "NO_AMOUNT_DUE" ? 409 :
         code === "PLAN_REQUIRED" ? 400 :
-          400;
+          code === "PAYMONGO_NOT_CONFIGURED" ? 503 :
+            code.startsWith("PAYMONGO_") ? 502 :
+              400;
+    // Expected validation outcomes stay quiet; everything else must be visible in Cloud Logging.
+    if (code !== "NO_AMOUNT_DUE" && code !== "PLAN_REQUIRED") {
+      logger.error("subscription payment-intent failed", {
+        businessId,
+        targetPlanCode,
+        subscriptionAction,
+        billingCycle,
+        amount,
+        code,
+        stack: err instanceof Error ? err.stack : undefined,
+      });
+    }
     return res.status(status).json({ error: code });
   }
 };
