@@ -19,6 +19,7 @@ import {
 } from "../../services/products/product-catalog";
 import { loadMergedProductIcons } from "../../services/products/product-icon-service";
 import { DEFAULT_PRODUCT_ICON_ID, iconUrlForId } from "../../services/products/product-icon-catalog";
+import { resolveProdApiUrl } from "../../config/project-env";
 
 function parseQueryString(v: unknown): string | undefined {
   if (typeof v !== "string" || !v.trim()) return undefined;
@@ -31,7 +32,7 @@ function resolvePublicApiBase(req: Request): string {
   const proto = req.get("x-forwarded-proto") || req.protocol || "https";
   const host = req.get("x-forwarded-host") || req.get("host");
   if (host) return `${proto}://${host}`.replace(/\/$/, "");
-  return "https://asia-southeast1-aquaflow-management-suite.cloudfunctions.net/smartrefillV3Api";
+  return resolveProdApiUrl();
 }
 
 /**
@@ -73,6 +74,20 @@ export const getQrPng = async (req: Request, res: Response) => {
     return res.status(500).send("Error");
   }
 };
+
+function isMissingIndexError(e: unknown): boolean {
+  const code = (e as { code?: unknown })?.code;
+  return code === 9 || code === "failed-precondition" ||
+    /FAILED_PRECONDITION|requires an index/i.test(String((e as Error)?.message || ""));
+}
+
+function toMillis(v: any): number {
+  if (!v) return 0;
+  if (typeof v.toMillis === "function") return v.toMillis();
+  if (typeof v._seconds === "number") return v._seconds * 1000;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
 
 export const getPortalCustomerContext = async (req: Request, res: Response) => {
   const businessId = parseQueryString(req.query.b);
@@ -132,24 +147,31 @@ export const getPortalCustomerContext = async (req: Request, res: Response) => {
       defaultForOrder: product.defaultForOrder === true,
     }));
 
-    // Fetch Active Transactions for monitoring (only if we have a customer)
+    // Active orders only for a verified customer (valid c + t). A bare customerId
+    // must never expose someone's orders.
     let activeTransactions: any[] = [];
-    if (customerId) {
-      const txSnap = await db
-        .collection("businesses")
-        .doc(businessId)
-        .collection("transactions")
-        .where("customerId", "==", customerId)
-        .where("deliveryStatus", "in", [
-          "pending",
-          "in-transit",
-          "delivered",
-          "collected",
-        ])
-        .orderBy("createdAt", "desc")
-        .limit(10)
-        .get();
-      activeTransactions = txSnap.docs.map((doc) => {
+    if (customer && customerId) {
+      const activeStatuses = ["pending", "in-transit", "delivered", "collected"];
+      const txCol = db.collection("businesses").doc(businessId).collection("transactions");
+      let txDocs: any[];
+      try {
+        const txSnap = await txCol
+          .where("customerId", "==", customerId)
+          .where("deliveryStatus", "in", activeStatuses)
+          .orderBy("createdAt", "desc")
+          .limit(10)
+          .get();
+        txDocs = txSnap.docs;
+      } catch (e) {
+        if (!isMissingIndexError(e)) throw e;
+        // Composite index still building or missing: capped read, filter and sort here.
+        const snap = await txCol.where("customerId", "==", customerId).limit(200).get();
+        txDocs = snap.docs
+          .filter((doc: any) => activeStatuses.includes(doc.data().deliveryStatus))
+          .sort((a: any, b: any) => toMillis(b.data().createdAt) - toMillis(a.data().createdAt))
+          .slice(0, 10);
+      }
+      activeTransactions = txDocs.map((doc) => {
         const d = doc.data();
         return {
           id: doc.id,

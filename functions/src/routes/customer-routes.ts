@@ -12,6 +12,11 @@ import {
 import { acceptContainerCustodyAgreement } from "../handlers/customers/container-custody-handler";
 import { syncPossessionFromOrders } from "../handlers/customers/sync-possession-from-orders-handler";
 import { statementShareHandler } from "../handlers/customers/statement-share-handler";
+import {
+  getCustomerLink,
+  issueCustomerLink,
+  revokeCustomerLink,
+} from "../handlers/customers/customer-link-handler";
 import { validateFirebaseIdToken } from "../middleware/auth-middleware";
 import {
   requireNonRiderSeat,
@@ -70,6 +75,28 @@ router.post(
   validateFirebaseIdToken,
   validateBusinessAccess,
   claimNearbyDormantCustomer,
+);
+// Dedicated customer order link (owner/staff; riders cannot mint links).
+router.get(
+  "/:customerId/link",
+  validateFirebaseIdToken,
+  validateBusinessAccess,
+  requireNonRiderSeat,
+  getCustomerLink,
+);
+router.post(
+  "/:customerId/link",
+  validateFirebaseIdToken,
+  validateBusinessAccess,
+  requireNonRiderSeat,
+  issueCustomerLink,
+);
+router.delete(
+  "/:customerId/link",
+  validateFirebaseIdToken,
+  validateBusinessAccess,
+  requireNonRiderSeat,
+  revokeCustomerLink,
 );
 router.delete(
   "/:customerId",

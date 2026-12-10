@@ -19,6 +19,10 @@ import {
   postFeatureRatings,
 } from "../handlers/feature-ratings-handler";
 import { validateFirebaseIdToken } from "../middleware/auth-middleware";
+import {
+  getRiverMobileListingHandler,
+  putRiverMobileListingHandler,
+} from "../handlers/river-mobile-listing-handler";
 
 import customerRoutes from "./customer-routes";
 import riderRoutes from "./rider-routes";
@@ -142,6 +146,16 @@ router.patch(
   validateFirebaseIdToken,
   validateBusinessAccess,
   patchBusinessOnboardingProgress,
+);
+router.get(
+  "/:businessId/river-mobile",
+  validateFirebaseIdToken,
+  getRiverMobileListingHandler,
+);
+router.put(
+  "/:businessId/river-mobile",
+  validateFirebaseIdToken,
+  putRiverMobileListingHandler,
 );
 router.get(
   "/:businessId/community-dispatch",

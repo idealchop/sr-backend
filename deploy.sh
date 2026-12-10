@@ -15,9 +15,19 @@ set -e
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FUNCTIONS_DIR="${ROOT_DIR}/functions"
 FRONTEND_DIR="${ROOT_DIR}/../frontend"
-PROJECT_ID="aquaflow-management-suite"
+# Target project: legacy default; `PROJECT_ID=smartrefill-app ./deploy.sh` for the standalone
+# project (uses firebase.smartrefill-app[.dev].json → smartrefilldb / smartrefilldb-dev and
+# functions/.env.smartrefill-app).
+PROJECT_ID="${PROJECT_ID:-aquaflow-management-suite}"
 DEPLOY_ENV="${ENV:-prod}"
 FIREBASE_CONFIG="${ROOT_DIR}/firebase.json"
+FIREBASE_DEV_CONFIG="${ROOT_DIR}/firebase.dev.json"
+if [[ -f "${ROOT_DIR}/firebase.${PROJECT_ID}.json" ]]; then
+  FIREBASE_CONFIG="${ROOT_DIR}/firebase.${PROJECT_ID}.json"
+fi
+if [[ -f "${ROOT_DIR}/firebase.${PROJECT_ID}.dev.json" ]]; then
+  FIREBASE_DEV_CONFIG="${ROOT_DIR}/firebase.${PROJECT_ID}.dev.json"
+fi
 DEV_JOBS_EXPORTS="${FUNCTIONS_DIR}/src/dev/dev-jobs-exports.ts"
 DEV_JOBS_EXPORTS_ENABLED="${FUNCTIONS_DIR}/src/dev/dev-jobs-exports.enabled.ts"
 DEV_JOBS_EXPORTS_BAK=""
@@ -141,7 +151,7 @@ fi
 trap restore_all_deploy_temps EXIT
 
 if [[ "${DEPLOY_ENV}" == "dev" ]]; then
-  FIREBASE_CONFIG="${ROOT_DIR}/firebase.dev.json"
+  FIREBASE_CONFIG="${FIREBASE_DEV_CONFIG}"
   # Codebase-qualified filters (firebase-tools requires v3-api:<name>)
   DEV_ONLY="functions:v3-api:smartrefillV3ApiDev"
   if [[ "${DEPLOY_DEV_JOBS:-0}" == "1" ]]; then
@@ -156,8 +166,15 @@ if [[ "${DEPLOY_ENV}" == "dev" ]]; then
     --only "${DEV_ONLY},firestore:rules,firestore:indexes"
 else
   echo -e "${BLUE}🔥 Deploying Cloud Functions (v3-api codebase: API, schedulers, triggers)...${NC}"
+  PROD_ONLY="functions:v3-api"
+  # Standalone project before cutover: API + Firestore trigger only, no schedulers.
+  if [[ "${PROJECT_ID}" != "aquaflow-management-suite" && "${DEPLOY_PROD_JOBS:-0}" != "1" ]]; then
+    PROD_ONLY="functions:v3-api:smartrefillV3Api,functions:v3-api:onSubscriptionUpdated"
+    echo -e "${YELLOW}   ${PROJECT_ID}: deploying API + trigger only (DEPLOY_PROD_JOBS=1 adds schedulers).${NC}"
+  fi
   npx -y firebase-tools@15 deploy --project "${PROJECT_ID}" \
-    --only functions:v3-api,firestore:rules,firestore:indexes
+    --config "${FIREBASE_CONFIG}" \
+    --only "${PROD_ONLY},firestore:rules,firestore:indexes"
 fi
 
 if [[ "${DEPLOY_ENV}" == "prod" && "${DEPLOY_STORAGE_RULES:-0}" == "1" ]]; then
