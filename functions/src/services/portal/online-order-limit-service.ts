@@ -102,6 +102,8 @@ export class OnlineOrderLimitService {
       const data = doc.data();
       if (!countsAsOnlinePortalSubmission(data.submissionType)) return false;
       if (!countsTowardOnlineOrderLimit(data.status)) return false;
+      // River Mobile orders do not use the QR portal cap.
+      if (data.metadata?.sourceChannel === "river_mobile") return false;
       const submitted = toDate(data.submittedAt);
       return submitted !== null && submitted >= start;
     }).length;

@@ -3,3 +3,4 @@ node_modules/
 .eslintrc.js
 playwright.config.ts
 vitest.config.ts
+src/river-bridge/bridge-kit/

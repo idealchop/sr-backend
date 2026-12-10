@@ -169,6 +169,9 @@ export const addCustomer = async (req: Request, res: Response) => {
       }
     }
 
+    if (req.body && typeof req.body === "object") {
+      delete (req.body as any).customerLink;
+    }
     const customer = await CustomerService.addCustomer(businessId, req.body);
 
     const created = customer.id ?
@@ -242,6 +245,7 @@ export const updateCustomer = async (req: Request, res: Response) => {
     );
     const safeBody = { ...(req.body || {}) };
     delete (safeBody as any).qrToken;
+    delete (safeBody as any).customerLink;
     delete (safeBody as any).qrCodeUrl;
     delete (safeBody as any).portalDeepLink;
     delete (safeBody as any).lastUpdated;

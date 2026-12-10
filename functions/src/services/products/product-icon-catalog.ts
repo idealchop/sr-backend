@@ -1,3 +1,5 @@
+import { storageAssetUrl } from "../../config/project-env";
+
 export type ProductIcon = {
   id: string;
   name: string;
@@ -10,9 +12,9 @@ export type ProductIcon = {
 };
 
 const ROUND_GALLON_URL =
-  "https://firebasestorage.googleapis.com/v0/b/smartrefill-singapore/o/gallons-icons%2FRound.svg?alt=media&token=6407f29e-e408-4b66-b9e1-d7998aa9670d";
+  storageAssetUrl("gallons-icons/Round.svg", "6407f29e-e408-4b66-b9e1-d7998aa9670d");
 const SLIM_GALLON_URL =
-  "https://firebasestorage.googleapis.com/v0/b/smartrefill-singapore/o/gallons-icons%2FSlim.svg?alt=media&token=fce7d239-7eda-4e37-8b9d-183e232f5b93";
+  storageAssetUrl("gallons-icons/Slim.svg", "fce7d239-7eda-4e37-8b9d-183e232f5b93");
 
 /** Fallback when a product has no icon, or Sales Portal CMS is empty. */
 export const DEFAULT_PRODUCT_ICON_ID = "round-gallon";

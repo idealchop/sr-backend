@@ -1,4 +1,5 @@
 import { getMessaging, type MulticastMessage } from "firebase-admin/messaging";
+import { isRehearsalMode } from "../../config/project-env";
 import { logger } from "firebase-functions";
 import { manilaHour } from "../../utils/philippine-datetime";
 import { AlertDeliveryLogService } from "./alert-delivery-log-service";
@@ -76,6 +77,11 @@ export async function sendFcmMulticast(
       });
     }
     return { successCount: 0, invalidTokens: [], skippedQuietHours: true };
+  }
+
+  if (isRehearsalMode()) {
+    logger.info("FCM push skipped (SMARTREFILL_REHEARSAL)", { type: pushType ?? "unknown" });
+    return { successCount: 0, invalidTokens: [] };
   }
 
   const message: MulticastMessage = {

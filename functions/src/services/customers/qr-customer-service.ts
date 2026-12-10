@@ -5,6 +5,7 @@ import { db, FieldValue } from "../../config/firebase-admin";
 import { logger } from "../observability/logging/logger";
 import { resolveSmartrefillPublicBaseUrl } from "../../utils/smartrefill-env-mode";
 import { CustomerService, Customer } from "./customer-service";
+import { customerLinkMatches } from "./customer-link-service";
 
 /**
  * Builds public API base URL for QR image and portal callbacks.
@@ -112,7 +113,9 @@ export class QrCustomerService {
     if (!customer) {
       throw new Error("NOT_FOUND");
     }
-    if (!customer.qrToken || customer.qrToken !== token) {
+    const qrOk = !!customer.qrToken && customer.qrToken === token;
+    // Dedicated customer link token works anywhere the QR token works.
+    if (!qrOk && !customerLinkMatches(customer, token)) {
       throw new Error("INVALID_TOKEN");
     }
     if (customer.status === "inactive") {

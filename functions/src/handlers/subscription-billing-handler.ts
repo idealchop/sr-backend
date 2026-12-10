@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { checkBusinessAccess } from "../utils/auth-utils";
 import { SubscriptionBillingService } from "../services/subscriptions/subscription-billing-service";
+import { resolveProdApiUrl } from "../config/project-env";
 
 function resolvePublicApiBase(req: Request): string {
   const fromEnv = process.env.PUBLIC_API_BASE_URL?.trim();
@@ -8,7 +9,7 @@ function resolvePublicApiBase(req: Request): string {
   const proto = req.get("x-forwarded-proto") || req.protocol || "https";
   const host = req.get("x-forwarded-host") || req.get("host");
   if (host) return `${proto}://${host}`.replace(/\/$/, "");
-  return "https://asia-southeast1-aquaflow-management-suite.cloudfunctions.net/smartrefillV3Api";
+  return resolveProdApiUrl();
 }
 
 export const getSubscriptionBilling = async (req: Request, res: Response) => {

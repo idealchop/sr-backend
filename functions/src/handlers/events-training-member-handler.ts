@@ -29,6 +29,7 @@ import {
   getWrsBlogByIdOrSlug,
   listMemberWrsBlogs,
 } from "../services/events-training/public-blogs-service";
+import { resolveProdApiUrl } from "../config/project-env";
 
 type AuthedRequest = Request & {
   user?: { uid?: string; email?: string };
@@ -680,7 +681,7 @@ function resolvePublicApiBase(req: Request): string {
   const proto = req.get("x-forwarded-proto") || req.protocol || "https";
   const host = req.get("x-forwarded-host") || req.get("host");
   if (host) return `${proto}://${host}`.replace(/\/$/, "");
-  return "https://asia-southeast1-aquaflow-management-suite.cloudfunctions.net/smartrefillV3Api";
+  return resolveProdApiUrl();
 }
 
 /** GET /events-training/videos/:videoId/unlock?businessId= */

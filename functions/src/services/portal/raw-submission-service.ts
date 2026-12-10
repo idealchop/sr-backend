@@ -88,15 +88,27 @@ export class RawSubmissionService {
     opts: {
       legalAgreed: boolean;
       userAgent?: string;
+      /**
+       * Extra channel metadata written atomically with the submission (e.g. River Mobile:
+       * `sourceChannel: "river_mobile"`, `riverOrderId`). Cannot override core fields.
+       */
+      extraMetadata?: Pick<
+        RawSubmission["metadata"],
+        "sourceChannel" | "riverOrderId" | "riverCustomerRef"
+      >;
     },
   ): Promise<{ id: string; referenceId: string; walkInQueueNumber?: number }> {
     if (!opts.legalAgreed) {
       throw new Error("LEGAL_REQUIRED");
     }
     let overOnlineOrderLimit = false;
+    // River Mobile orders (River Bridge) are not QR portal orders: Partner (plan code `free`)
+    // stations receive them, and they never use or exceed the plan's QR portal cap.
+    const isRiverMobile = opts.extraMetadata?.sourceChannel === "river_mobile";
     if (
-      submissionType === "PLACE_ORDER" ||
-      submissionType === "REQUEST_COLLECTION"
+      !isRiverMobile &&
+      (submissionType === "PLACE_ORDER" ||
+        submissionType === "REQUEST_COLLECTION")
     ) {
       const quota = await OnlineOrderLimitService.resolveOnlineOrdersQuota(
         businessId,
@@ -175,6 +187,7 @@ export class RawSubmissionService {
       status: "pending_review",
       payload,
       metadata: {
+        ...(opts.extraMetadata ?? {}),
         legalAgreed: true,
         submittedAt: FieldValue.serverTimestamp(),
         userAgent: opts.userAgent,

@@ -4,12 +4,13 @@ import {
   buildCertificateSvg,
   formatCertificateIssueDate,
 } from "./certificate-template";
+import { storageAssetUrl } from "../../config/project-env";
 
 const SMARTREFILL_APP_ID = "smartrefill";
 const SMARTREFILL_APP_LABEL = "smartrefill";
 /** Same default mark Sales Portal uses for SmartRefill app branding. */
 export const SMARTREFILL_CERTIFICATE_LOGO_URL =
-  "https://firebasestorage.googleapis.com/v0/b/smartrefill-singapore/o/Brand%20Logo%2FAsset%2022.png?alt=media&token=f7458efe-afd7-4006-862e-40c8d524c080";
+  storageAssetUrl("Brand Logo/Asset 22.png", "f7458efe-afd7-4006-862e-40c8d524c080");
 
 /** Landscape A4 in points — hosts the rendered River credential art. */
 const PAGE_W = 842;

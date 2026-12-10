@@ -126,6 +126,11 @@ export interface Customer {
   qrCodeUrl?: string;
   /** Full portal URL encoded in the QR. */
   portalDeepLink?: string;
+  /**
+   * Dedicated customer order link (token hash only; token never stored here).
+   * See CustomerLinkService.
+   */
+  customerLink?: { hash: string; createdAt: string };
   /** ISO timestamp of last QR rotation / profile QR lifecycle update. */
   lastUpdated?: string;
   lastOrderAt?: any;

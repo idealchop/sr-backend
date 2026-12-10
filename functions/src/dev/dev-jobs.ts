@@ -1,13 +1,14 @@
 /**
- * Dev-tier schedulers and triggers (riverdb-dev).
+ * Dev-tier schedulers and triggers (riverdb-dev / smartrefilldb-dev).
  *
  * Deploy only with `ENV=dev DEPLOY_DEV_JOBS=1 ./deploy.sh`.
- * Runtime no-ops when SMARTREFILL_DEV_JOBS_ENABLED=false.
+ * Runtime no-ops unless SMARTREFILL_DEV_JOBS_ENABLED=true.
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 import { isDevJobsEnabled } from "../config/dev-tier";
+import { DEV_TRIGGER_DATABASE } from "../config/project-env";
 import { runPurgeExpiredProactiveScheduleWeekSnapshots } from
   "../jobs/purge-proactive-schedule-snapshots";
 import { runGenerateForecastScheduleWeek } from "../jobs/generate-forecast-schedule-week";
@@ -33,6 +34,10 @@ import { runCommunityDispatchExpireOffers } from
 import { runGuestWebinarReminders } from "../jobs/guest-webinar-reminders";
 import { runOwnerDataWarehouseExport } from "../jobs/owner-data-warehouse-export";
 import { runOnSubscriptionUpdated } from "../triggers/subscription-triggers";
+import {
+  onRiverSubmissionWritten,
+  onRiverTransactionWritten,
+} from "../river-bridge";
 
 async function runGated(name: string, fn: () => Promise<void>): Promise<void> {
   if (!isDevJobsEnabled()) {
@@ -240,7 +245,7 @@ export const ownerDataWarehouseExportDev = onSchedule(
 export const onSubscriptionUpdatedDev = onDocumentUpdated(
   {
     document: "businesses/{businessId}/subscriptions/{subscriptionId}",
-    database: "riverdb-dev",
+    database: DEV_TRIGGER_DATABASE,
     region: "asia-southeast1",
   },
   async (event) => {
@@ -249,5 +254,52 @@ export const onSubscriptionUpdatedDev = onDocumentUpdated(
         event as unknown as Parameters<typeof runOnSubscriptionUpdated>[0],
       );
     });
+  },
+);
+
+/**
+ * River Bridge status webhooks (riverdb-dev only). Non-River docs return with no reads.
+ * Gated by the River Bridge dev guard + RIVER_BRIDGE_WEBHOOKS_ENABLED (not the dev-jobs flag),
+ * and need the `smartrefill-to-bridge-dev` secret + secretAccessor for the runtime SA.
+ */
+/**
+ * Dedicated webhook identity: the Bridge allowlists this email as the OIDC caller for
+ * POST /hooks/smart_refill. Needs datastore.user, logging.logWriter, eventarc.eventReceiver
+ * and secretAccessor on the river secrets (not the project-wide compute default).
+ */
+const RIVER_BRIDGE_RUNTIME_SA =
+  "smartrefill-runtime@aquaflow-management-suite.iam.gserviceaccount.com";
+
+export const riverBridgeSubmissionWebhookDev = onDocumentWritten(
+  {
+    document: "businesses/{businessId}/raw_submissions/{submissionId}",
+    database: "riverdb-dev",
+    region: "asia-southeast1",
+    retry: false,
+    // 256MiB OOMs at startup (whole v3 bundle loads), so no status ever reached River.
+    memory: "512MiB",
+    serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
+  },
+  async (event) => {
+    await onRiverSubmissionWritten(
+      event as unknown as Parameters<typeof onRiverSubmissionWritten>[0],
+    );
+  },
+);
+
+export const riverBridgeTransactionWebhookDev = onDocumentWritten(
+  {
+    document: "businesses/{businessId}/transactions/{transactionId}",
+    database: "riverdb-dev",
+    region: "asia-southeast1",
+    retry: false,
+    // 256MiB OOMs at startup (whole v3 bundle loads), so no status ever reached River.
+    memory: "512MiB",
+    serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
+  },
+  async (event) => {
+    await onRiverTransactionWritten(
+      event as unknown as Parameters<typeof onRiverTransactionWritten>[0],
+    );
   },
 );

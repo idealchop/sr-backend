@@ -1,4 +1,5 @@
 import { onRequest } from "firebase-functions/v2/https";
+import { resolveApiSecretNames } from "./config/api-secrets";
 import { api, app } from "./index-api";
 
 // Brevo: production reads SMARTREFILL_BREVO_API_KEY from Secret Manager via `secrets` below.
@@ -15,17 +16,7 @@ export const smartrefillV3Api = onRequest(
     // Default 256MiB OOMs under those paths and returns opaque HTTP 500s to the client.
     memory: "1GiB",
     timeoutSeconds: 120,
-    secrets: [
-      "DOCS_ADMIN_TOKEN",
-      "SMARTREFILL_BREVO_API_KEY",
-      "GEMINI_API_KEY",
-      "META_COMMUNITY_VERIFY_TOKEN",
-      "META_COMMUNITY_PAGE_ACCESS_TOKEN",
-      "META_COMMUNITY_PAGE_ID",
-      "META_COMMUNITY_APP_SECRET",
-      "PAYMONGO_SECRET_KEY",
-      "PAYMONGO_WEBHOOK_SECRET",
-    ],
+    secrets: resolveApiSecretNames(),
   },
   api,
 );

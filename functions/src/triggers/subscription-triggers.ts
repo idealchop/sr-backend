@@ -1,5 +1,6 @@
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import type { DocumentReference } from "firebase-admin/firestore";
+import { PROD_TRIGGER_DATABASE } from "../config/project-env";
 import { logger } from "../services/observability/logging/logger";
 import { SubscriptionService } from "../services/subscriptions/subscription-service";
 import {
@@ -70,6 +71,8 @@ export async function runOnSubscriptionUpdated(
 export const onSubscriptionUpdated = onDocumentUpdated(
   {
     document: "businesses/{businessId}/subscriptions/{subscriptionId}",
+    // smartrefill-app: smartrefilldb. Legacy default stays `(default)` (see PROD_TRIGGER_DATABASE).
+    database: PROD_TRIGGER_DATABASE,
     region: "asia-southeast1",
   },
   async (event) => {
