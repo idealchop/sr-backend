@@ -1,7 +1,10 @@
 import * as admin from "firebase-admin";
 import { isSmartrefillDeployedDevTier } from "./dev-tier";
 
-/** The existing Storage bucket (shared with the Dev app config in apphosting.yaml), used by the Dev tier only. */
+/**
+ * The existing Storage bucket (shared with the Dev app config in apphosting.yaml),
+ * used by the Dev tier only.
+ */
 const DEV_STORAGE_BUCKET = "smartrefill-singapore";
 
 const SMARTREFILL_PROJECT_ID =
@@ -40,7 +43,8 @@ export function resolveFirebaseAdminCredentialMode(
  */
 export function buildFirebaseAdminInit(): FirebaseAdminInitMeta {
   // Deployed *Dev functions have no SMARTREFILL_FIREBASE_STORAGE_BUCKET; without a bucket every
-  // /files/upload 500s ("Bucket name not specified or invalid"). Dev only: Prod config is unchanged.
+  // /files/upload 500s ("Bucket name not specified or invalid").
+  // Dev only: Prod config is unchanged.
   const storageBucket =
     process.env.SMARTREFILL_FIREBASE_STORAGE_BUCKET?.trim() ||
     (isSmartrefillDeployedDevTier() ? DEV_STORAGE_BUCKET : undefined);

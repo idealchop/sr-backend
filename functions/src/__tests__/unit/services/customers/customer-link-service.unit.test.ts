@@ -44,7 +44,8 @@ describe("customer link token helpers", () => {
 describe("CustomerLinkService.resolve", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  function wire(link: Record<string, unknown> | undefined, customer: Record<string, unknown> | undefined) {
+  type Doc = Record<string, unknown> | undefined;
+  function wire(link: Doc, customer: Doc) {
     vi.mocked(db.collection).mockImplementation(((name: string) => {
       if (name === "customer_links") return { doc: () => docMock(link) };
       return {
