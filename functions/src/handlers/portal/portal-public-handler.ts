@@ -132,9 +132,10 @@ export const getPortalCustomerContext = async (req: Request, res: Response) => {
       defaultForOrder: product.defaultForOrder === true,
     }));
 
-    // Fetch Active Transactions for monitoring (only if we have a customer)
+    // Active orders only for a verified customer (valid c + t). A bare customerId
+    // must never expose someone's orders.
     let activeTransactions: any[] = [];
-    if (customerId) {
+    if (customer && customerId) {
       const txSnap = await db
         .collection("businesses")
         .doc(businessId)
