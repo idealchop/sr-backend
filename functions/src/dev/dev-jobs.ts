@@ -8,7 +8,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onDocumentUpdated, onDocumentWritten } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 import { isDevJobsEnabled } from "../config/dev-tier";
-import { DEV_TRIGGER_DATABASE } from "../config/project-env";
+import { DEV_TRIGGER_DATABASE, resolveProjectId } from "../config/project-env";
 import { runPurgeExpiredProactiveScheduleWeekSnapshots } from
   "../jobs/purge-proactive-schedule-snapshots";
 import { runGenerateForecastScheduleWeek } from "../jobs/generate-forecast-schedule-week";
@@ -267,18 +267,21 @@ export const onSubscriptionUpdatedDev = onDocumentUpdated(
  * POST /hooks/smart_refill. Needs datastore.user, logging.logWriter, eventarc.eventReceiver
  * and secretAccessor on the river secrets (not the project-wide compute default).
  */
-const RIVER_BRIDGE_RUNTIME_SA =
-  "smartrefill-runtime@aquaflow-management-suite.iam.gserviceaccount.com";
+// Only the legacy project has this account; other projects use the default runtime SA.
+const RIVER_BRIDGE_RUNTIME_SA_OPTS =
+  resolveProjectId() === "aquaflow-management-suite" ?
+    { serviceAccount: "smartrefill-runtime@aquaflow-management-suite.iam.gserviceaccount.com" } :
+    {};
 
 export const riverBridgeSubmissionWebhookDev = onDocumentWritten(
   {
     document: "businesses/{businessId}/raw_submissions/{submissionId}",
-    database: "riverdb-dev",
+    database: DEV_TRIGGER_DATABASE,
     region: "asia-southeast1",
     retry: false,
     // 256MiB OOMs at startup (whole v3 bundle loads), so no status ever reached River.
     memory: "512MiB",
-    serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
+    ...RIVER_BRIDGE_RUNTIME_SA_OPTS,
   },
   async (event) => {
     await onRiverSubmissionWritten(
@@ -290,12 +293,12 @@ export const riverBridgeSubmissionWebhookDev = onDocumentWritten(
 export const riverBridgeTransactionWebhookDev = onDocumentWritten(
   {
     document: "businesses/{businessId}/transactions/{transactionId}",
-    database: "riverdb-dev",
+    database: DEV_TRIGGER_DATABASE,
     region: "asia-southeast1",
     retry: false,
     // 256MiB OOMs at startup (whole v3 bundle loads), so no status ever reached River.
     memory: "512MiB",
-    serviceAccount: RIVER_BRIDGE_RUNTIME_SA,
+    ...RIVER_BRIDGE_RUNTIME_SA_OPTS,
   },
   async (event) => {
     await onRiverTransactionWritten(
