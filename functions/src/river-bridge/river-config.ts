@@ -67,9 +67,19 @@ function truthy(v: string | undefined): boolean {
 }
 
 /**
+ * Prod databases River may run on, each tied to its own project:
+ * legacy `riverdb` (aquaflow-management-suite) and `smartrefilldb` (smartrefill-app).
+ */
+export const RIVER_PROD_DATABASES: Readonly<Record<string, string>> = {
+  riverdb: "aquaflow-management-suite",
+  smartrefilldb: "smartrefill-app",
+};
+
+/**
  * Dev/prod guard. Returns enabled=false unless:
  * - the instance resolves to `riverdb-dev` (Dev tier), or
- * - prod is explicitly enabled AND the instance resolves to `riverdb`, or
+ * - prod is explicitly enabled AND the instance resolves to a River prod database
+ *   in its own project (`riverdb` on aquaflow, `smartrefilldb` on smartrefill-app), or
  * - running in the emulator with RIVER_BRIDGE_ENABLED=true.
  * RIVER_BRIDGE_ENABLED=false always turns it off (kill switch).
  */
@@ -79,7 +89,12 @@ export function resolveRiverRuntimeConfig(
   const databaseId = resolveFirestoreDatabaseId();
   const devTier = isSmartrefillDeployedDevTier();
   const emulator = truthy(env.FUNCTIONS_EMULATOR);
-  const riverEnv: RiverEnv = devTier || databaseId === "riverdb-dev" ? "dev" : "prod";
+  const riverEnv: RiverEnv =
+    devTier || databaseId === "riverdb-dev" || databaseId === "smartrefilldb-dev" ? "dev" : "prod";
+  const projectId =
+    env.GCLOUD_PROJECT?.trim() ||
+    env.SMARTREFILL_FIREBASE_PROJECT_ID?.trim() ||
+    "aquaflow-management-suite";
   const killSwitch = String(env.RIVER_BRIDGE_ENABLED ?? "").trim().toLowerCase() === "false";
 
   let enabled = false;
@@ -90,7 +105,7 @@ export function resolveRiverRuntimeConfig(
       enabled = true;
     } else if (
       riverEnv === "prod" &&
-      databaseId === "riverdb" &&
+      RIVER_PROD_DATABASES[databaseId] === projectId &&
       truthy(env.RIVER_BRIDGE_PROD_ENABLED)
     ) {
       enabled = true;
@@ -105,10 +120,7 @@ export function resolveRiverRuntimeConfig(
       env.RIVER_BRIDGE_REQUEST_SECRET_ID?.trim() || `bridge-to-smart_refill-${riverEnv}`,
     webhookSecretId:
       env.RIVER_BRIDGE_WEBHOOK_SECRET_ID?.trim() || `smart_refill-to-bridge-${riverEnv}`,
-    projectId:
-      env.GCLOUD_PROJECT?.trim() ||
-      env.SMARTREFILL_FIREBASE_PROJECT_ID?.trim() ||
-      "aquaflow-management-suite",
+    projectId,
     emulator,
   };
 }

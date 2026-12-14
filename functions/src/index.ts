@@ -50,6 +50,10 @@ export { guestWebinarReminders } from "./jobs/guest-webinar-reminders";
 export { webinarRegistrationOpenNotices } from "./jobs/webinar-registration-open-notices";
 export { ownerDataWarehouseExport } from "./jobs/owner-data-warehouse-export";
 export { onSubscriptionUpdated } from "./triggers/subscription-triggers";
+export {
+  riverBridgeSubmissionWebhook,
+  riverBridgeTransactionWebhook,
+} from "./triggers/river-bridge-triggers";
 
 /** Optional Dev schedulers/triggers — empty unless DEPLOY_DEV_JOBS=1 (see deploy.sh). */
 export * from "./dev/dev-jobs-exports";
