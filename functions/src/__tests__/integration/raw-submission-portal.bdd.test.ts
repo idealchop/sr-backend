@@ -144,6 +144,7 @@ describe("Feature: Verified public QR portal", () => {
       expect(res.body.data).toEqual({
         id: "raw-sub-1",
         status: "pending_review",
+        autoAccepted: false,
       });
       expect(createPendingMock).toHaveBeenCalled();
     });
