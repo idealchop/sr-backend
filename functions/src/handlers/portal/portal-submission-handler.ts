@@ -9,6 +9,7 @@ import { resolvePortalBalancePaymentTransaction } from
 import { ratingPatchFromPortalPayload } from "../../services/portal/portal-rating-updates";
 import { PortalOrderRatingService } from "../../services/portal/portal-order-rating-service";
 import { RawSubmissionService } from "../../services/portal/raw-submission-service";
+import { autoAcceptPortalOrder } from "../../services/portal/portal-order-auto-accept";
 import { TransactionService } from "../../services/transactions/transaction-service";
 import { CustomerService } from "../../services/customers/customer-service";
 import type {
@@ -480,13 +481,21 @@ export const postPortalSubmission = async (req: Request, res: Response) => {
       },
     );
 
+    // QR delivery orders and customer-link orders are accepted right away (same path as
+    // the station's manual Accept). If auto-accept can't run, the order stays pending_review.
+    let autoAccepted = false;
+    if (submissionType === "PLACE_ORDER" && payload.type !== "walkin") {
+      autoAccepted = (await autoAcceptPortalOrder(businessId, id)).accepted;
+    }
+
     return res
       .status(201)
       .json({
         data: {
           id,
           referenceId,
-          status: "pending_review",
+          status: autoAccepted ? "accepted" : "pending_review",
+          autoAccepted,
           ...(walkInQueueNumber != null ? { walkInQueueNumber } : {}),
         },
       });
