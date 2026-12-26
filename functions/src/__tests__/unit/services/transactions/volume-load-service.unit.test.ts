@@ -122,6 +122,7 @@ describe("volume-load-service", () => {
         ],
         unitPrices: { round: 28 },
         paymentMethod: "drop table; --",
+        deliveryStatus: "pending",
       },
       { uid: "u1" },
       { addTransaction: addTx },
@@ -146,6 +147,7 @@ describe("volume-load-service", () => {
     expect(second.totalAmount).toBe(3 * 28 + 2 * 25);
     expect(second.amountPaid).toBe(0);
     expect(second.paymentMethod).toBe("cash");
+    expect(second.deliveryStatus).toBe("delivered");
 
     expect(a.transaction.id).toBe("tx-1");
     const stored = await getVolumeLoad(BIZ, load.id);

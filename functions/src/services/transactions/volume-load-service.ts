@@ -400,7 +400,6 @@ type AddTxFn = (
   userName?: string,
 ) => Promise<AddTransactionResult>;
 
-const ASSIGN_STATUSES = new Set(["pending", "in-transit", "delivered", "completed"]);
 const PAY_METHODS = new Set(["cash", "digital_wallet", "bank_transfer", "other"]);
 
 /**
@@ -473,9 +472,9 @@ export async function assignFromVolumeLoad(
   const amountPaid = Number.isFinite(paidRaw) ?
     Math.max(0, Math.min(paidRaw, totalAmount)) :
     0;
-  const deliveryStatus = ASSIGN_STATUSES.has(String(input.deliveryStatus)) ?
-    (String(input.deliveryStatus) as Transaction["deliveryStatus"]) :
-    "delivered";
+  // Gallons are already on the truck and handed over: a volume-load assignment is
+  // always a delivered stop. Only payment is updated afterwards.
+  const deliveryStatus: Transaction["deliveryStatus"] = "delivered";
   // Same values Record order saves: a built-in method or a station payment account id.
   const rawMethod = cleanText(input.paymentMethod);
   const paymentMethod = (
