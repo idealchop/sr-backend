@@ -104,6 +104,8 @@ export interface Transaction {
   /** Shared cash handover note for multi-rider cash jobs. */
   cashHandover?: import("./transaction-rider-helpers").TransactionCashHandover;
   linkedTransactionId?: string;
+  /** Set when this delivery was assigned from a volume load (Add record by volume). */
+  volumeLoadId?: string;
   notes?: string;
   scheduledAt?: any;
   /** Set when the stop first moves to `in-transit` (rider en route / at stop). */
