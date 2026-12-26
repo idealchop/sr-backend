@@ -67,7 +67,7 @@ describe("enrichCustomerDraftsWithGeocoding", () => {
     ]);
 
     expect(result.rows[0]).toMatchObject({
-      address: "Pinned Address",
+      address: "Some street",
       latitude: 14.1,
       longitude: 121.1,
     });

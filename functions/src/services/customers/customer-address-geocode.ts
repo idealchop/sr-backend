@@ -65,7 +65,7 @@ export async function enrichCustomerDraftsWithGeocoding<
         longitude: next.longitude,
       });
       if (resolved.latitude != null && resolved.longitude != null) {
-        next.address = resolved.address;
+        // Keep the address text from the uploaded file; only add the map pin.
         next.latitude = resolved.latitude;
         next.longitude = resolved.longitude;
         geocodedCount += 1;
