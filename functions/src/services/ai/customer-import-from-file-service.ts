@@ -98,11 +98,22 @@ export class CustomerImportFromFileService {
       " Output only valid JSON. If the file has no identifiable customers, return customers: [] " +
       "and explain in parseWarnings.";
 
+    // Legacy .xls is binary (OLE compound file). Windows often labels CSV as
+    // application/vnd.ms-excel too, so only treat it as text when it is not binary.
+    const head = Buffer.from(base64.slice(0, 16), "base64");
+    const isOleCompound =
+      head.length >= 4 &&
+      head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+    const isZip = head.length >= 2 && head[0] === 0x50 && head[1] === 0x4b;
+    const excelMimeIsBinary =
+      mimeType === "application/vnd.ms-excel" && (isOleCompound || isZip);
+
     const textLike =
-      mimeType.startsWith("text/") ||
-      mimeType === "application/json" ||
-      mimeType === "application/csv" ||
-      mimeType === "application/vnd.ms-excel";
+      !excelMimeIsBinary &&
+      (mimeType.startsWith("text/") ||
+        mimeType === "application/json" ||
+        mimeType === "application/csv" ||
+        mimeType === "application/vnd.ms-excel");
 
     try {
       if (textLike) {

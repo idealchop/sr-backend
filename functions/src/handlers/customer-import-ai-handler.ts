@@ -143,7 +143,8 @@ async function toAddPayload(row: ExtractedCustomerDraft) {
   return {
     name: row.name,
     phone: row.phone,
-    address: location.address,
+    // Keep the address as reviewed in the import preview; geocoding only adds a pin.
+    address: row.address?.trim() || location.address,
     ...(location.latitude != null && location.longitude != null ?
       { latitude: location.latitude, longitude: location.longitude } :
       {}),
