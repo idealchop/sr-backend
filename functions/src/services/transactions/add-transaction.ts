@@ -208,6 +208,9 @@ export async function addTransaction(
         transaction.collectionItems || [],
       ),
       linkedTransactionId: transaction.linkedTransactionId,
+      ...(typeof transaction.volumeLoadId === "string" && transaction.volumeLoadId ?
+        { volumeLoadId: transaction.volumeLoadId } :
+        {}),
       notes: transaction.notes,
       totalAmount: totalAmount,
       amountPaid: amountPaid,

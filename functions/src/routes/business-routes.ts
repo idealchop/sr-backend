@@ -28,6 +28,7 @@ import customerRoutes from "./customer-routes";
 import riderRoutes from "./rider-routes";
 import riderCashRemittanceRoutes from "./rider-cash-remittance-routes";
 import transactionRoutes from "./transaction-routes";
+import volumeLoadRoutes from "./volume-load-routes";
 import deliveryRoutes from "./delivery-routes";
 import rawSubmissionRoutes from "./raw-submission-routes";
 import teamHubRoutes from "./team-hub-routes";
@@ -337,6 +338,7 @@ router.use(
   riderCashRemittanceRoutes,
 );
 router.use("/:businessId/transactions", transactionRoutes);
+router.use("/:businessId/volume-loads", volumeLoadRoutes);
 router.use("/:businessId/deliveries", deliveryRoutes);
 router.use("/:businessId/raw-submissions", rawSubmissionRoutes);
 router.use("/:businessId/ai-tools", aiToolRoutes);

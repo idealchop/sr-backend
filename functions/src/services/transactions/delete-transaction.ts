@@ -5,6 +5,7 @@ import { AnalyticsMaterializerService } from "../analytics/analytics-materialize
 import { reverseTransactionEffects } from "./reverse-transaction-effects";
 import { customerHasUnpaidReceivable } from "./customer-unpaid-receivable";
 import type { Transaction } from "./transaction-types";
+import { releaseVolumeLoadTransaction } from "./volume-load-service";
 
 /**
  * Deletes a transaction and reverses inventory/possession side-effects.
@@ -42,6 +43,17 @@ export async function deleteTransaction(
 
     // Finally delete the record
     await docRef.delete();
+
+    // Assigned from a volume load: give the gallons back to the load.
+    if (transaction.volumeLoadId) {
+      await releaseVolumeLoadTransaction(
+        businessId,
+        transaction.volumeLoadId,
+        transactionId,
+      ).catch((err) =>
+        logger.warn(`Could not release volume load ${transaction.volumeLoadId}`, err),
+      );
+    }
 
     // Log deletion
     await logAuditEvent(
