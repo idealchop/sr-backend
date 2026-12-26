@@ -476,9 +476,13 @@ export async function assignFromVolumeLoad(
   const deliveryStatus = ASSIGN_STATUSES.has(String(input.deliveryStatus)) ?
     (String(input.deliveryStatus) as Transaction["deliveryStatus"]) :
     "delivered";
-  const paymentMethod = PAY_METHODS.has(String(input.paymentMethod)) ?
-    (String(input.paymentMethod) as Transaction["paymentMethod"]) :
-    "cash";
+  // Same values Record order saves: a built-in method or a station payment account id.
+  const rawMethod = cleanText(input.paymentMethod);
+  const paymentMethod = (
+    rawMethod && (PAY_METHODS.has(rawMethod) || /^[A-Za-z0-9_-]{1,64}$/.test(rawMethod)) ?
+      rawMethod :
+      "cash"
+  ) as Transaction["paymentMethod"];
 
   let transaction: Transaction;
   try {

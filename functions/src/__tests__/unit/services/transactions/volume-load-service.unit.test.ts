@@ -105,6 +105,7 @@ describe("volume-load-service", () => {
         customerName: "Ana",
         items: [{ waterTypeId: "round", qty: 5 }],
         amountPaid: 150,
+        paymentMethod: "acct_GCash-01",
       },
       { uid: "u1" },
       { addTransaction: addTx },
@@ -120,6 +121,7 @@ describe("volume-load-service", () => {
           { waterTypeId: "slim", qty: 2 },
         ],
         unitPrices: { round: 28 },
+        paymentMethod: "drop table; --",
       },
       { uid: "u1" },
       { addTransaction: addTx },
@@ -134,6 +136,7 @@ describe("volume-load-service", () => {
       riderId: "r1",
       totalAmount: 150,
       amountPaid: 150,
+      paymentMethod: "acct_GCash-01",
       deliveryStatus: "delivered",
     });
     expect(first.waterRefills).toEqual([
@@ -142,6 +145,7 @@ describe("volume-load-service", () => {
     const second = addTx.mock.calls[1][1] as Record<string, any>;
     expect(second.totalAmount).toBe(3 * 28 + 2 * 25);
     expect(second.amountPaid).toBe(0);
+    expect(second.paymentMethod).toBe("cash");
 
     expect(a.transaction.id).toBe("tx-1");
     const stored = await getVolumeLoad(BIZ, load.id);
