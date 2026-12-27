@@ -1,7 +1,8 @@
 /**
  * River Partner API v1 (River Bridge <-> Smart Refill) runtime configuration.
  *
- * Safety: the API and its webhooks only run against `riverdb-dev` unless prod is
+ * Safety: the API and its webhooks only run against the dev databases `riverdb-dev`
+ * and `smartrefilldb-dev` unless prod is
  * explicitly enabled with RIVER_BRIDGE_PROD_ENABLED=true. The shared Express app is
  * mounted on both smartrefillV3Api and smartrefillV3ApiDev, so on the prod function
  * every `/river/v1/*` path returns 404 until prod is switched on.
@@ -77,7 +78,7 @@ export const RIVER_PROD_DATABASES: Readonly<Record<string, string>> = {
 
 /**
  * Dev/prod guard. Returns enabled=false unless:
- * - the instance resolves to `riverdb-dev` (Dev tier), or
+ * - the instance resolves to a dev database, `riverdb-dev` or `smartrefilldb-dev` (Dev tier), or
  * - prod is explicitly enabled AND the instance resolves to a River prod database
  *   in its own project (`riverdb` on aquaflow, `smartrefilldb` on smartrefill-app), or
  * - running in the emulator with RIVER_BRIDGE_ENABLED=true.
@@ -99,7 +100,7 @@ export function resolveRiverRuntimeConfig(
 
   let enabled = false;
   if (!killSwitch) {
-    if (databaseId === "riverdb-dev") {
+    if (databaseId === "riverdb-dev" || databaseId === "smartrefilldb-dev") {
       enabled = true;
     } else if (emulator && truthy(env.RIVER_BRIDGE_ENABLED)) {
       enabled = true;
