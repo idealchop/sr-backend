@@ -66,6 +66,9 @@ export interface VolumeLoad {
   businessId: string;
   referenceId: string;
   label?: string;
+  /** By area: the customer group (area) for this load (uiConfig.customerGroups[].id). */
+  areaId?: string;
+  areaName?: string;
   riderId?: string;
   riderName?: string;
   notes?: string;
@@ -298,6 +301,8 @@ export async function createVolumeLoad(
     businessId,
     referenceId: `VL-${datePart}-${rand}`,
     label: cleanText(input?.label),
+    areaId: cleanText(input?.areaId),
+    areaName: cleanText(input?.areaName),
     riderId: cleanText(input?.riderId),
     riderName: cleanText(input?.riderName),
     notes: cleanText(input?.notes),

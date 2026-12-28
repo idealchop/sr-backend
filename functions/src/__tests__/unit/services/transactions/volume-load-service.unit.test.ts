@@ -79,6 +79,21 @@ describe("volume-load-service", () => {
     expect(stored).not.toHaveProperty("customerId");
   });
 
+  it("keeps the area (customer group) on an area load and omits it otherwise", async () => {
+    const load = await createVolumeLoad(BIZ, {
+      areaId: " grp-1 ",
+      areaName: " Brgy. Malanday ",
+      items: [{ waterTypeId: "round", name: "Round Refill", unitPrice: 30, loadedQty: 12 }],
+    });
+    const stored = await getVolumeLoad(BIZ, load.id);
+    expect(stored?.areaId).toBe("grp-1");
+    expect(stored?.areaName).toBe("Brgy. Malanday");
+    expect(stored?.totalRemaining).toBe(12);
+    const plain = await getVolumeLoad(BIZ, (await newLoad()).id);
+    expect(plain).not.toHaveProperty("areaId");
+    expect(plain).not.toHaveProperty("areaName");
+  });
+
   it("merges duplicate products and rejects empty / zero qty loads", async () => {
     const load = await createVolumeLoad(BIZ, {
       items: [
