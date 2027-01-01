@@ -87,7 +87,8 @@ function str(v: unknown): string | null {
 export function listedShopSummary(id: string, biz: BizDoc | undefined): RiverShopSummary | null {
   if (!biz) return null;
   const rm = (biz.riverMobile || {}) as Record<string, unknown>;
-  if (rm.listed !== true) return null;
+  // River Partner is ON by default; only an explicit listed == false hides the station.
+  if (rm.listed === false) return null;
   if (biz.inactivityDeactivatedAt) return null;
   if (biz.deleted === true || biz.isDeleted === true) return null;
   const p = pin(biz);
@@ -179,7 +180,6 @@ export class RiverShopsService {
       cells.map((cell) =>
         this.db
           .collection("businesses")
-          .where("riverMobile.listed", "==", true)
           .orderBy("riverMobile.geohash")
           .startAt(cell)
           .endAt(cell + "\uf8ff")

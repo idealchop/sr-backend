@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { defaultRiverListing, syncRiverGeohash } from "../river-bridge/river-listing-service";
 import { logger } from "firebase-functions";
 import { db, FieldValue } from "../config/firebase-admin";
 import { logAuditEvent } from "../services/observability/logging/logger";
@@ -283,6 +284,9 @@ export const updateBusiness = async (req: Request, res: Response) => {
 
     const oldData = businessDoc.data();
     await db.collection("businesses").doc(businessId).update(updateData);
+    if ("location" in updateData || "latitude" in updateData || "longitude" in updateData || "address" in updateData) {
+      await syncRiverGeohash(db, businessId).catch((e) => logger.warn("syncRiverGeohash failed", e));
+    }
 
     logAuditEvent(
       "BUSINESS_UPDATED",
@@ -354,7 +358,11 @@ export const createBusiness = async (req: Request, res: Response) => {
         ownerId: user.uid,
         updatedAt: FieldValue.serverTimestamp(),
         ...(created ?
-          { createdAt: FieldValue.serverTimestamp() } :
+          {
+            createdAt: FieldValue.serverTimestamp(),
+            // River Partner is ON from registration; the owner can turn it off in Account → River Mobile.
+            riverMobile: defaultRiverListing({ location: location || {} }),
+          } :
           {}),
       },
       { merge: true },

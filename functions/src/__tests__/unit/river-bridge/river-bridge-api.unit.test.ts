@@ -30,7 +30,7 @@ async function createOrder(h: ReturnType<typeof buildHarness>, body: unknown = o
 }
 
 describe("shops", () => {
-  it("near-me returns openapi ShopPage, only listed shops, capped + indexed queries", async () => {
+  it("near-me returns openapi ShopPage, hides shops turned off, capped + indexed queries", async () => {
     const h = setup();
     seedListedShop(h.db, "shopB", { lat: 14.66, lng: 121.06 });
     seedListedShop(h.db, "farShop", { lat: 10.3, lng: 123.9 });
@@ -49,7 +49,8 @@ describe("shops", () => {
     expect(qs.length).toBe(9);
     for (const q of qs) {
       expect(q.limit).toBe(25);
-      expect(q.filters).toEqual([["riverMobile.listed", "==", true]]);
+      // Geohash range only: stations that never saved the switch (default ON) are found; explicit OFF is dropped in memory.
+      expect(q.filters).toEqual([]);
       expect(q.orderBy).toBe("riverMobile.geohash");
     }
   });

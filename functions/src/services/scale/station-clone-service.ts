@@ -48,6 +48,10 @@ export async function cloneStationTemplate(params: {
     clonedFromBusinessId: params.sourceBusinessId,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
+    // A new branch follows the owner's River Partner choice: ON unless the source station turned it off.
+    riverMobile: (source.riverMobile as { listed?: unknown } | undefined)?.listed === false ?
+      { listed: false } :
+      { listed: true },
   };
 
   if (opts.copyCatalog && Array.isArray(source.waterTypes)) {

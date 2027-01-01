@@ -6,8 +6,12 @@ const pinned = {
 };
 
 describe("riverListingState (List on River Mobile switch)", () => {
-  it("can list a station with a map pin and address", () => {
-    expect(riverListingState(pinned)).toEqual({ listed: false, canList: true, missing: [] });
+  it("lists a station with a map pin and address by default (River Partner ON at registration)", () => {
+    expect(riverListingState(pinned)).toEqual({ listed: true, canList: true, missing: [] });
+  });
+
+  it("stays off when the owner explicitly turned River Partner off", () => {
+    expect(riverListingState({ ...pinned, riverMobile: { listed: false } }).listed).toBe(false);
   });
 
   it("reports listed only when the flag is on and the pin is present", () => {
