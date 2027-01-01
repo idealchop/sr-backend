@@ -1,3 +1,28 @@
+/** Fields that put a brand-new station on River Mobile (ON by default), with the geohash when it already has a pin. */
+export function defaultRiverListing(data: Record<string, unknown>): Record<string, unknown> {
+  const p = pin(data);
+  return { listed: true, ...(p ? { geohash: encodeGeohash(p.lat, p.lng, RIVER_GEOHASH_PRECISION) } : {}) };
+}
+
+/**
+ * Keeps riverMobile.geohash in step with the station pin after a profile save, so a station that is
+ * listed by default (or was listed before) is found by near-me once it has a pin. Never changes
+ * riverMobile.listed, so an owner who turned River Partner off stays off.
+ */
+export async function syncRiverGeohash(db: Firestore, businessId: string): Promise<void> {
+  const ref = db.collection("businesses").doc(businessId);
+  const snap = await ref.get();
+  if (!snap.exists) return;
+  const data = (snap.data() || {}) as Record<string, unknown>;
+  const rm = (data.riverMobile || {}) as Record<string, unknown>;
+  if (rm.listed === false) return;
+  const p = pin(data);
+  if (!p) return;
+  const geohash = encodeGeohash(p.lat, p.lng, RIVER_GEOHASH_PRECISION);
+  if (rm.geohash === geohash && rm.listed === true) return;
+  await ref.update({ "riverMobile.geohash": geohash, ...(rm.listed === undefined ? { "riverMobile.listed": true } : {}) });
+}
+
 /**
  * Owner switch "List on River Mobile". Listing needs the station's map pin and address
  * (the same rule `listedShopSummary` applies); the geohash is written from the pin so the
@@ -25,7 +50,9 @@ export function riverListingState(biz: Record<string, unknown> | undefined): Riv
   if (!pin(data)) missing.push("map_pin");
   if (!address(data)) missing.push("address");
   const canList = missing.length === 0;
-  return { listed: rm.listed === true && canList, canList, missing };
+  // River Partner is ON by default: a station that never saved the switch reads as listed.
+  // Only an explicit riverMobile.listed == false (owner turned it off) hides it.
+  return { listed: rm.listed !== false && canList, canList, missing };
 }
 
 export class RiverListingError extends Error {

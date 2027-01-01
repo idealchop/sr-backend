@@ -104,6 +104,8 @@ export async function getOrCreateOwnerBusinessRef(params: {
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
       onboardingComplete: false,
+      // River Partner is ON from registration; the owner can turn it off in Account → River Mobile.
+      riverMobile: { listed: true },
     });
 
     tx.set(memberRef, {
