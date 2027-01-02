@@ -309,8 +309,21 @@ const submissionHandlers: Record<string, SubmissionHandler> = {
       }),
     );
 
+    /** River Mobile add-ons: billed items that are not water refills, so they never count as gallons. */
+    const riverAddOnItems = (submission.payload.riverAddOns || []).map((a) => {
+      const qty = Math.max(0, Math.floor(Number(a.qty) || 0));
+      const unitPrice = typeof a.unitPrice === "number" && Number.isFinite(a.unitPrice) && a.unitPrice >= 0 ? a.unitPrice : 0;
+      return {
+        inventoryId: a.id,
+        name: a.name || a.id,
+        quantity: qty,
+        unitPrice,
+        subtotal: unitPrice * qty,
+      };
+    });
+
     /** Container dispatch only — water refills live on `waterRefills`, not `items`. */
-    const invItems = otherItems;
+    const invItems = [...otherItems, ...riverAddOnItems];
 
     const returns = submission.payload.returnContainers || [];
     const collectionItems = await Promise.all(

@@ -57,6 +57,8 @@ export interface RawSubmissionPayload {
     expectEmptyReturn?: boolean;
   }>;
   inventoryItems?: Array<{ inventoryId: string; qty: number; unitPrice?: number }>;
+  /** River Mobile Water Refill add-ons (dispensers, new containers, cleaning). Not water gallons. */
+  riverAddOns?: Array<{ id: string; name: string; qty: number; unitPrice: number }>;
   returnContainers?: Array<{ inventoryId: string; qty: number }>;
   address?: {
     line?: string;
