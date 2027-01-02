@@ -24,6 +24,7 @@ import { RIVER_COLLECTIONS, RIVER_LIMITS, type RiverEnv } from "./river-config";
 import { RiverHttpError } from "./river-problem";
 import type { RiverShopsService } from "./river-shops-service";
 import { CONTAINER_ITEM_PREFIX, toCentavos } from "./river-shops-service";
+import { isRiverAddOnId, priceRiverAddOns, riverAddOnById } from "./river-addons";
 import {
   RIVER_OPEN_STATUSES,
   riverDeliveryFields,
@@ -47,6 +48,10 @@ export type CreateOrderInput = {
   customer: { ref: string; name: string; phone: string };
   items: Array<{ productId: string; qty: number }>;
   containers: Array<{ containerId: string; qty: number }>;
+  /** Canonical River add-on lines (river-addon-*), priced by Smart Refill. */
+  addOns: Array<{ id: string; qty: number }>;
+  /** Set by the River Bridge when it verified the customer's monthly bill is 4,500+. */
+  sanitaryIncluded?: boolean;
   address: { line: string; lat: number; lng: number };
   notes?: string;
   externalRef?: string;
@@ -115,7 +120,7 @@ export type RiverOrderIndexDoc = {
   kind: "delivery";
   status: RiverOrderStatus | "creating";
   cancelledBy?: "customer" | "station";
-  lines: Array<{ productId: string; name: string; qty: number; unitPriceCentavos: number }>;
+  lines: Array<{ productId: string; name: string; qty: number; unitPriceCentavos: number; addOn?: boolean }>;
   containers: Array<{ containerId: string; name: string; qty: number }>;
   estimatedTotalCentavos: number;
   externalRef?: string;
@@ -199,7 +204,10 @@ export function parseCreateOrderBody(raw: unknown, nowMs: number): CreateOrderIn
   if (!REF_RE.test(ref)) throw bad("customer.ref must be 8-128 [A-Za-z0-9_.:=-]");
   const name = text(c.name, "customer.name", 2, ORDER_LIMITS.nameMax);
   const phone = typeof c.phoneE164 === "string" ? c.phoneE164.trim() : "";
-  if (!PH_MOBILE_E164.test(phone)) {
+  // River Mobile allows signed-in customers without a phone, including migrated accounts.
+  const noPhone = c.phoneE164 === undefined || c.phoneE164 === null ||
+    (typeof c.phoneE164 === "string" && phone === "");
+  if (!noPhone && !PH_MOBILE_E164.test(phone)) {
     throw bad("customer.phoneE164 must be a PH mobile in E.164 (+639...)");
   }
 
@@ -209,11 +217,15 @@ export function parseCreateOrderBody(raw: unknown, nowMs: number): CreateOrderIn
   }
   const items: CreateOrderInput["items"] = [];
   const containers: CreateOrderInput["containers"] = [];
+  const addOns: CreateOrderInput["addOns"] = [];
   linesRaw.forEach((r, i) => {
     const o = obj(r, `lines[${i}]`);
     const id = typeof o.id === "string" ? o.id : "";
     const q = qty(o.quantity === undefined ? 1 : o.quantity, `lines[${i}].quantity`);
-    if (id.startsWith(CONTAINER_ITEM_PREFIX)) {
+    if (isRiverAddOnId(id)) {
+      if (!riverAddOnById(id)) throw bad(`lines[${i}].id is not a known River add-on`);
+      addOns.push({ id, qty: q });
+    } else if (id.startsWith(CONTAINER_ITEM_PREFIX)) {
       const containerId = id.slice(CONTAINER_ITEM_PREFIX.length);
       if (!ID_RE.test(containerId)) throw bad(`lines[${i}].id is invalid`);
       containers.push({ containerId, qty: q });
@@ -229,6 +241,8 @@ export function parseCreateOrderBody(raw: unknown, nowMs: number): CreateOrderIn
   if (new Set(containers.map((i) => i.containerId)).size !== containers.length) {
     throw bad("duplicate line id");
   }
+  if (new Set(addOns.map((i) => i.id)).size !== addOns.length) throw bad("duplicate line id");
+  const sanitaryIncluded = b.riverSanitaryIncluded === true;
 
   const line = text(b.address, "address", 3, ORDER_LIMITS.addressMax);
   const loc = obj(b.location, "location");
@@ -261,7 +275,7 @@ export function parseCreateOrderBody(raw: unknown, nowMs: number): CreateOrderIn
   }
 
   return {
-    kind: "delivery", shopId, customer: { ref, name, phone }, items, containers,
+    kind: "delivery", shopId, customer: { ref, name, phone }, items, containers, addOns, sanitaryIncluded,
     address: { line, lat, lng }, ...(notes ? { notes } : {}),
     ...(externalRef ? { externalRef } : {}),
     ...(scheduledFor ? { scheduledFor } : {}),
@@ -394,6 +408,16 @@ export class RiverOrdersService {
     for (const it of input.items) {
       if (!byId.has(it.productId)) throw bad(`productId ${it.productId} is not orderable`);
     }
+    // Station add-on rows may be hidden from customer ordering; still use their price when listed.
+    let addOnProducts: Array<{ name: string; unitPrice: number }> = products;
+    if ((input.addOns ?? []).length > 0) {
+      const snap = await this.deps.db.collection("businesses").doc(input.shopId).collection("products").limit(200).get();
+      addOnProducts = snap.docs.map((d) => {
+        const data = (d.data() || {}) as Record<string, unknown>;
+        return { name: String(data.name ?? ""), unitPrice: Number(data.unitPrice ?? data.price ?? NaN) };
+      });
+    }
+    const addOnLines = priceRiverAddOns(input.addOns ?? [], addOnProducts, input.sanitaryIncluded === true);
     let containerNames = new Map<string, string>();
     if (input.containers.length > 0) {
       const allowed = await this.deps.shops.listCollectibleContainers(input.shopId, products);
@@ -406,7 +430,8 @@ export class RiverOrdersService {
     }
 
     await this.assertOpenOrderCap(input.shopId, input.customer.ref);
-    const customer = await this.findCustomerByPhone(input.shopId, input.customer.phone);
+    const customer = input.customer.phone ?
+      await this.findCustomerByPhone(input.shopId, input.customer.phone) : null;
 
     // Same pricing rule as the portal/processor: suki override, else station list price.
     const lines = input.items.map((it) => {
@@ -420,7 +445,9 @@ export class RiverOrdersService {
         unitPesos, unitPriceCentavos: toCentavos(unitPesos),
       };
     });
-    const estimatedTotalCentavos = lines.reduce((s, l) => s + l.unitPriceCentavos * l.qty, 0);
+    const estimatedTotalCentavos =
+      lines.reduce((s, l) => s + l.unitPriceCentavos * l.qty, 0) +
+      addOnLines.reduce((s, l) => s + l.unitPriceCentavos * l.qty, 0);
     const containers = input.containers.map((c) => ({
       containerId: c.containerId, name: containerNames.get(c.containerId) || "Container", qty: c.qty,
     }));
@@ -432,8 +459,12 @@ export class RiverOrdersService {
       orderId, env: this.deps.env, shopId: input.shopId, callerEmail: ctx.callerEmail,
       keyId: ctx.keyId, customerRef: input.customer.ref, customerId: customer?.id ?? "",
       submissionId: "", referenceId: "", kind: "delivery", status: "creating",
-      lines: lines.map(({ productId, name, qty: q, unitPriceCentavos }) =>
-        ({ productId, name, qty: q, unitPriceCentavos })),
+      lines: [
+        ...lines.map(({ productId, name, qty: q, unitPriceCentavos }) =>
+          ({ productId, name, qty: q, unitPriceCentavos })),
+        ...addOnLines.map(({ productId, name, qty: q, unitPriceCentavos }) =>
+          ({ productId, name, qty: q, unitPriceCentavos, addOn: true as const })),
+      ],
       containers, estimatedTotalCentavos,
       ...(input.externalRef ? { externalRef: input.externalRef } : {}),
       createdAt: ts, updatedAt: ts, statusUpdatedAt: ts,
@@ -442,11 +473,16 @@ export class RiverOrdersService {
 
     const payload: RawSubmissionPayload = {
       type: "delivery",
-      profile: { name: input.customer.name, phone: localPhFormat(input.customer.phone) },
+      profile: { name: input.customer.name, phone: input.customer.phone ? localPhFormat(input.customer.phone) : "" },
       refillItems: lines.map((l) => ({
         type: l.catalogKey, qty: l.qty, productId: l.productId, unitPrice: l.unitPesos,
       })),
+      // Add-ons are stored apart from water refills so they are never counted as delivered gallons.
       inventoryItems: [],
+      ...(addOnLines.length > 0 ?
+        { riverAddOns: addOnLines.map((l) => ({ id: l.productId, name: l.name, qty: l.qty, unitPrice: l.unitPriceCentavos / 100 })) } :
+        {}),
+      ...(addOnLines.length > 0 ? { riverAddOnsTotal: addOnLines.reduce((s, l) => s + l.unitPriceCentavos * l.qty, 0) / 100 } : {}),
       ...(containers.length > 0 ?
         { returnContainers: containers.map((c) => ({ inventoryId: c.containerId, qty: c.qty })) } :
         {}),
@@ -458,7 +494,7 @@ export class RiverOrdersService {
       payment: { method: "cash", amountPaid: 0 },
       notes: input.notes ? `River Mobile: ${input.notes}` : "River Mobile order",
       ...(input.scheduledFor ? { scheduledAt: input.scheduledFor } : {}),
-      ...(lines.length === 0 ? { collectionOnly: true } : {}),
+      ...(lines.length === 0 && containers.length > 0 ? { collectionOnly: true } : {}),
     };
 
     let created: { id: string; referenceId: string };

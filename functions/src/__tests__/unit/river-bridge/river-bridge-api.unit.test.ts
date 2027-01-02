@@ -141,6 +141,17 @@ describe("orders", () => {
     expect(JSON.stringify(idx)).not.toContain("9171234567");
   });
 
+  it.each(["", undefined, null])("creates an order without a customer phone (%s)", async (phone) => {
+    const h = setup();
+    const r = await createOrder(h, {
+      ...orderBody, customer: { ...orderBody.customer, phoneE164: phone },
+    });
+    expect(r.status).toBe(201);
+    expect(h.createPendingCalls).toHaveLength(1);
+    expect(h.createPendingCalls[0].customerId).toBe("");
+    expect(h.createPendingCalls[0].payload.profile).toEqual({ name: "Ana", phone: "" });
+  });
+
   it("applies the linked customer's suki price", async () => {
     const h = setup();
     h.db.put(`businesses/${SHOP}/customers/c1`, { phone: "09171234567", pricing: { "p-round": 25 } });

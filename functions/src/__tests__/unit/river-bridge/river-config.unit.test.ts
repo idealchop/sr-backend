@@ -64,13 +64,25 @@ describe("resolveRiverRuntimeConfig gating", () => {
     ).toBe(true);
   });
 
-  it("never enables smartrefilldb-dev (dev env) and honours the kill switch", () => {
-    const d = run(
-      "smartrefilldb-dev",
-      { GCLOUD_PROJECT: "smartrefill-app", RIVER_BRIDGE_PROD_ENABLED: "true" },
-      true,
-    );
-    expect(d).toMatchObject({ enabled: false, env: "dev" });
+  it("enables smartrefilldb-dev on smartrefill-app with dev env and dev secret ids", () => {
+    const d = run("smartrefilldb-dev", { GCLOUD_PROJECT: "smartrefill-app" }, true);
+    expect(d).toMatchObject({
+      enabled: true,
+      env: "dev",
+      databaseId: "smartrefilldb-dev",
+      requestSecretId: "bridge-to-smart_refill-dev",
+      webhookSecretId: "smart_refill-to-bridge-dev",
+    });
+  });
+
+  it("honours the kill switch on smartrefilldb-dev and on prod", () => {
+    expect(
+      run(
+        "smartrefilldb-dev",
+        { GCLOUD_PROJECT: "smartrefill-app", RIVER_BRIDGE_ENABLED: "false" },
+        true,
+      ).enabled,
+    ).toBe(false);
     expect(
       run("smartrefilldb", {
         GCLOUD_PROJECT: "smartrefill-app",
