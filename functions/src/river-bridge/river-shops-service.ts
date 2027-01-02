@@ -33,7 +33,8 @@ export type RiverShop = {
   name: string;
   address: string;
   area?: string;
-  location: { lat: number; lng: number; formattedAddress: string };
+  /** Absent for a directly linked station that has no map pin yet. */
+  location?: { lat: number; lng: number; formattedAddress: string };
   photos: string[];
   plan?: string;
   phone?: string;
@@ -110,6 +111,42 @@ export function listedShopSummary(id: string, biz: BizDoc | undefined): RiverSho
     ...(plan ? { plan: plan.slice(0, 40) } : {}),
     ...(phone ? { phone: phone.slice(0, 40) } : {}),
   };
+}
+
+/**
+ * Direct-by-id rule (GET shop, catalog, availability, order create). Same as `listedShopSummary`,
+ * plus: a station the owner explicitly listed (`riverMobile.listed == true`) that has no address
+ * or map pin yet is still reachable by its id, so River Mobile customers linked straight to it
+ * can see it and request a refill. It stays out of near-me search, which needs the pin/geohash.
+ * Missing address/pin are returned as empty address and no `location`.
+ */
+export function directShopSummary(id: string, biz: BizDoc | undefined): RiverShopSummary | null {
+  const listed = listedShopSummary(id, biz);
+  if (listed) return listed;
+  if (!biz) return null;
+  const rm = (biz.riverMobile || {}) as Record<string, unknown>;
+  if (rm.listed !== true) return null;
+  if (biz.inactivityDeactivatedAt) return null;
+  if (biz.deleted === true || biz.isDeleted === true) return null;
+  const p = pin(biz);
+  const a = address(biz);
+  const loc = (biz.location || {}) as Record<string, unknown>;
+  const area = str(loc.city) || str(biz.city) || str(loc.barangay) || null;
+  const photos = [str(biz.logo), str(biz.banner)]
+    .filter((u): u is string => !!u && /^https:\/\//.test(u));
+  const plan = str(biz.plan) || str(biz.subscriptionPlan);
+  const phone = str(biz.phone);
+  const addr = a ? a.slice(0, 300) : "";
+  return {
+    id,
+    name: String(biz.businessName || biz.name || "Water station").slice(0, 120),
+    address: addr,
+    ...(area ? { area: area.slice(0, 120) } : {}),
+    ...(p ? { location: { ...p, formattedAddress: addr } } : {}),
+    photos,
+    ...(plan ? { plan: plan.slice(0, 40) } : {}),
+    ...(phone ? { phone: phone.slice(0, 40) } : {}),
+  } as RiverShopSummary;
 }
 
 export type ShopsCursor = { o: number; k: string };
@@ -195,6 +232,7 @@ export class RiverShopsService {
         seen.add(doc.id);
         const s = listedShopSummary(doc.id, doc.data() as BizDoc);
         if (!s) continue;
+        if (!s.location) continue;
         const d = haversineKm(q.lat, q.lng, s.location.lat, s.location.lng);
         if (d > q.radiusKm) continue;
         rows.push({ ...s, distanceKm: Math.round(d * 100) / 100 });
@@ -216,7 +254,7 @@ export class RiverShopsService {
     }
     const snap = await this.db.collection("businesses").doc(shopId).get();
     const biz = snap.exists ? (snap.data() as BizDoc) : undefined;
-    const summary = listedShopSummary(shopId, biz);
+    const summary = directShopSummary(shopId, biz);
     if (!summary || !biz) throw new RiverHttpError(404, "not_found", "Not Found");
     return { summary, biz };
   }
