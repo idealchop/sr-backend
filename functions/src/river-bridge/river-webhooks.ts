@@ -19,6 +19,7 @@ import type { RiverKeyringProvider } from "./river-keyring";
 import type { RiverAuditSink } from "./river-stores";
 import { isAllowedTransition, riverDeliveryFields, type RiverOrderStatus } from "./river-status";
 import type { RiverOrderIndexDoc } from "./river-orders-service";
+import { settleRiverOrderWallet } from "./river-wallet-service";
 import { logger } from "../services/observability/logging/logger";
 
 export type IdTokenMinter = (audience: string) => Promise<string>;
@@ -122,6 +123,27 @@ export async function emitRiverStatusChange(
 
   const { index, from } = prep;
   const tx = change.transaction;
+  if (change.status === "completed") {
+    const providerBaseCentavos = tx
+      ? Math.round(Number(tx.totalAmount || 0) * 100) || index.estimatedTotalCentavos
+      : index.estimatedTotalCentavos;
+    const isOnlinePaid = index.payment?.status === "paid";
+    const riverMarginCentavos = index.riverPricing?.riverMarginCentavos ?? 0;
+    await settleRiverOrderWallet(deps.db, {
+      shopId: index.shopId,
+      orderId: change.orderId,
+      referenceId: index.referenceId,
+      providerBaseCentavos,
+      riverMarginCentavos,
+      isOnlinePaid,
+      nowMs: now(),
+    }).catch((err) => {
+      logger.warn("river_bridge_wallet_settle_failed", {
+        orderId: change.orderId,
+        error: err instanceof Error ? err.message : "error",
+      });
+    });
+  }
   const reasonCode = change.reasonCode ??
     (change.status === "cancelled" && index.cancelledBy === "customer" ?
       "customer_cancelled" : undefined);

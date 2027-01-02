@@ -56,6 +56,13 @@ export type CreateOrderInput = {
   notes?: string;
   externalRef?: string;
   scheduledFor?: string;
+  /** Optional locked pricing metadata from River Bridge (provider base vs River margin). */
+  riverPricing?: {
+    providerBaseCentavos?: number;
+    customerPriceCentavos?: number;
+    riverMarginCentavos?: number;
+    hasRiverEquipment?: boolean;
+  };
 };
 
 /** openapi `Order`. */
@@ -123,6 +130,12 @@ export type RiverOrderIndexDoc = {
   lines: Array<{ productId: string; name: string; qty: number; unitPriceCentavos: number; addOn?: boolean }>;
   containers: Array<{ containerId: string; name: string; qty: number }>;
   estimatedTotalCentavos: number;
+  riverPricing?: {
+    providerBaseCentavos?: number;
+    customerPriceCentavos?: number;
+    riverMarginCentavos?: number;
+    hasRiverEquipment?: boolean;
+  };
   externalRef?: string;
   /** Set once the Bridge reports an online (PayMongo) payment. Absent = pay at the shop. */
   payment?: RiverPaymentRecord;
@@ -274,11 +287,24 @@ export function parseCreateOrderBody(raw: unknown, nowMs: number): CreateOrderIn
     scheduledFor = new Date(t).toISOString();
   }
 
+  let riverPricing: CreateOrderInput["riverPricing"];
+  if (b.riverPricing && typeof b.riverPricing === "object" && !Array.isArray(b.riverPricing)) {
+    const rp = b.riverPricing as Record<string, unknown>;
+    const num = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 10_000_000 ? v : undefined);
+    riverPricing = {
+      ...(num(rp.providerBaseCentavos) !== undefined ? { providerBaseCentavos: num(rp.providerBaseCentavos) } : {}),
+      ...(num(rp.customerPriceCentavos) !== undefined ? { customerPriceCentavos: num(rp.customerPriceCentavos) } : {}),
+      ...(num(rp.riverMarginCentavos) !== undefined ? { riverMarginCentavos: num(rp.riverMarginCentavos) } : {}),
+      ...(typeof rp.hasRiverEquipment === "boolean" ? { hasRiverEquipment: rp.hasRiverEquipment } : {}),
+    };
+  }
+
   return {
     kind: "delivery", shopId, customer: { ref, name, phone }, items, containers, addOns, sanitaryIncluded,
     address: { line, lat, lng }, ...(notes ? { notes } : {}),
     ...(externalRef ? { externalRef } : {}),
     ...(scheduledFor ? { scheduledFor } : {}),
+    ...(riverPricing ? { riverPricing } : {}),
   };
 }
 
@@ -466,6 +492,7 @@ export class RiverOrdersService {
           ({ productId, name, qty: q, unitPriceCentavos, addOn: true as const })),
       ],
       containers, estimatedTotalCentavos,
+      ...(input.riverPricing ? { riverPricing: input.riverPricing } : {}),
       ...(input.externalRef ? { externalRef: input.externalRef } : {}),
       createdAt: ts, updatedAt: ts, statusUpdatedAt: ts,
     };
