@@ -199,7 +199,10 @@ export function parseCreateOrderBody(raw: unknown, nowMs: number): CreateOrderIn
   if (!REF_RE.test(ref)) throw bad("customer.ref must be 8-128 [A-Za-z0-9_.:=-]");
   const name = text(c.name, "customer.name", 2, ORDER_LIMITS.nameMax);
   const phone = typeof c.phoneE164 === "string" ? c.phoneE164.trim() : "";
-  if (!PH_MOBILE_E164.test(phone)) {
+  // River Mobile allows signed-in customers without a phone, including migrated accounts.
+  const noPhone = c.phoneE164 === undefined || c.phoneE164 === null ||
+    (typeof c.phoneE164 === "string" && phone === "");
+  if (!noPhone && !PH_MOBILE_E164.test(phone)) {
     throw bad("customer.phoneE164 must be a PH mobile in E.164 (+639...)");
   }
 
@@ -406,7 +409,8 @@ export class RiverOrdersService {
     }
 
     await this.assertOpenOrderCap(input.shopId, input.customer.ref);
-    const customer = await this.findCustomerByPhone(input.shopId, input.customer.phone);
+    const customer = input.customer.phone ?
+      await this.findCustomerByPhone(input.shopId, input.customer.phone) : null;
 
     // Same pricing rule as the portal/processor: suki override, else station list price.
     const lines = input.items.map((it) => {
@@ -442,7 +446,7 @@ export class RiverOrdersService {
 
     const payload: RawSubmissionPayload = {
       type: "delivery",
-      profile: { name: input.customer.name, phone: localPhFormat(input.customer.phone) },
+      profile: { name: input.customer.name, phone: input.customer.phone ? localPhFormat(input.customer.phone) : "" },
       refillItems: lines.map((l) => ({
         type: l.catalogKey, qty: l.qty, productId: l.productId, unitPrice: l.unitPesos,
       })),
