@@ -16,6 +16,7 @@ import {
   haversineKm,
 } from "./river-geo";
 import { RiverHttpError } from "./river-problem";
+import { shopWaterQuality, type RiverWaterQuality } from "./river-water-quality";
 
 export const SHOPS_LIMITS = {
   defaultRadiusKm: 5,
@@ -39,6 +40,7 @@ export type RiverShop = {
   plan?: string;
   phone?: string;
   distanceKm?: number;
+  waterQuality?: RiverWaterQuality | null;
 };
 /** Back-compat alias used by order code. */
 export type RiverShopSummary = RiverShop;
@@ -235,7 +237,11 @@ export class RiverShopsService {
         if (!s.location) continue;
         const d = haversineKm(q.lat, q.lng, s.location.lat, s.location.lng);
         if (d > q.radiusKm) continue;
-        rows.push({ ...s, distanceKm: Math.round(d * 100) / 100 });
+        rows.push({
+          ...s,
+          distanceKm: Math.round(d * 100) / 100,
+          waterQuality: shopWaterQuality(doc.data() as BizDoc),
+        });
       }
     }
     rows.sort((a, b) => (a.distanceKm! - b.distanceKm!) || a.id.localeCompare(b.id));
@@ -260,7 +266,8 @@ export class RiverShopsService {
   }
 
   async getShop(shopId: string): Promise<RiverShop> {
-    return (await this.getListedShopDoc(shopId)).summary;
+    const { summary, biz } = await this.getListedShopDoc(shopId);
+    return { ...summary, waterQuality: shopWaterQuality(biz) };
   }
 
   /** Products the station shows on its customer order form (capped read, no index needed). */
